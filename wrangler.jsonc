@@ -1,0 +1,48 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "pepy",
+  "main": "./src/worker/index.ts",
+  "compatibility_date": "2025-01-01",
+  "assets": {
+    "directory": "./dist/client",
+    "not_found_handling": "single-page-application",
+    "binding": "ASSETS"
+  },
+  // Non-secret config. RESEND_API_KEY is a secret: set it locally in .dev.vars
+  // and in production via `wrangler secret put RESEND_API_KEY` (see docs/DEPLOY.md).
+  "vars": {
+    "RESEND_FROM_EMAIL": "Pepy <pedidos@pepy.uy>",
+    "PEPY_NOTIFICATION_EMAIL": "gonzalez2vecesz@gmail.com"
+  },
+  // NOTE: database_id is a placeholder for local dev. Before deploying to a
+  // real Cloudflare account, run `wrangler d1 create pepy-db` and paste the
+  // real id here (see docs/DEPLOY.md).
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "pepy-db",
+      "database_id": "local-dev-placeholder",
+      "migrations_dir": "migrations"
+    }
+  ],
+  // NOTE: before deploying, run `wrangler r2 bucket create pepy-images`.
+  "r2_buckets": [
+    {
+      "binding": "IMAGES",
+      "bucket_name": "pepy-images"
+    }
+  ],
+  // Throttles POST /api/orders and POST /api/admin/login to prevent spam/abuse.
+  "ratelimits": [
+    {
+      "name": "ORDER_LIMITER",
+      "namespace_id": "1001",
+      "simple": { "limit": 5, "period": 60 }
+    },
+    {
+      "name": "LOGIN_LIMITER",
+      "namespace_id": "1002",
+      "simple": { "limit": 10, "period": 60 }
+    }
+  ]
+}

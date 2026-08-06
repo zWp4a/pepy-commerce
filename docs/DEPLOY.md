@@ -1,0 +1,114 @@
+# Cómo publicar Pepy en tu cuenta de Cloudflare
+
+Todo el desarrollo hasta acá se probó en local. Este es el único tramo que tenés que
+correr vos, porque necesita tus credenciales reales de Cloudflare — el agente no tiene
+acceso a tu cuenta.
+
+**Importante:** el proyecto se llama `pepy` en `wrangler.jsonc` (`"name": "pepy"`). Si tu
+cuenta de Cloudflare tiene el mismo subdominio que ya usa `pepy.gonzalez2vecesz.workers.dev`,
+desplegar con ese mismo nombre **va a reemplazar el sitio que está en vivo ahora mismo**
+(el catálogo estático sin panel ni pedidos). Si preferís probar primero sin tocar el sitio
+actual, cambiá `"name"` por algo como `"pepy-staging"` en `wrangler.jsonc` antes del primer
+deploy, revisá todo en esa URL, y recién después volvé a poner `"pepy"` y desplegá de nuevo.
+
+## 1. Iniciar sesión en Cloudflare
+
+```bash
+npx wrangler login
+```
+
+Se abre el navegador para autorizar el acceso a tu cuenta.
+
+## 2. Crear la base de datos D1 real
+
+```bash
+npx wrangler d1 create pepy-db
+```
+
+Esto imprime un `database_id`. Copialo y pegalo en `wrangler.jsonc`, reemplazando
+`"local-dev-placeholder"`:
+
+```jsonc
+"d1_databases": [
+  {
+    "binding": "DB",
+    "database_name": "pepy-db",
+    "database_id": "PEGAR_ACÁ_EL_ID_REAL",
+    "migrations_dir": "migrations"
+  }
+]
+```
+
+## 3. Aplicar las migraciones y cargar los productos
+
+```bash
+npx wrangler d1 migrations apply pepy-db --remote
+npx wrangler d1 execute pepy-db --remote --file=./seed/seed-products.sql
+```
+
+El segundo comando carga los 6 productos actuales del catálogo (con la foto genérica de
+placeholder). Podés saltearlo si preferís cargar los productos reales directamente desde
+el panel admin una vez publicado.
+
+## 4. Crear el bucket de imágenes (R2)
+
+```bash
+npx wrangler r2 bucket create pepy-images
+```
+
+## 5. Crear tu usuario administrador
+
+```bash
+node scripts/create-admin.mjs tu-email@ejemplo.com "una-contraseña-larga-y-única"
+```
+
+Esto imprime un `INSERT ... ON CONFLICT`. Copialo y ejecutalo contra la base remota:
+
+```bash
+npx wrangler d1 execute pepy-db --remote --command "PEGAR_AQUÍ_EL_INSERT_QUE_IMPRIMIÓ"
+```
+
+Podés correr el mismo script de nuevo en cualquier momento para cambiar la contraseña
+(usa el mismo email y actualiza el hash).
+
+## 6. Cargar el secreto de Resend (para el email de aviso por venta)
+
+Creá una cuenta gratis en [resend.com](https://resend.com), conseguí una API key, y:
+
+```bash
+npx wrangler secret put RESEND_API_KEY
+```
+
+Pegá la key cuando lo pida. Si todavía no tenés cuenta de Resend, podés saltear este paso:
+el sitio funciona igual, sólo que no se va a enviar el email de aviso (queda registrado
+como "failed" en el panel, sin romper nada).
+
+El remitente (`RESEND_FROM_EMAIL`) y el email que recibe los avisos
+(`PEPY_NOTIFICATION_EMAIL`) están en `wrangler.jsonc` → `vars`. Cambialos ahí si hace falta
+(por ejemplo, `RESEND_FROM_EMAIL` necesita ser un dominio verificado en Resend).
+
+## 7. Publicar
+
+```bash
+npm run deploy
+```
+
+Esto compila el sitio y lo sube a `https://pepy.<tu-subdominio>.workers.dev` (o al dominio
+que hayas configurado en Cloudflare).
+
+## 8. Probar en producción (checklist)
+
+- [ ] Entrar al sitio público y ver el catálogo.
+- [ ] Armar un pedido de prueba y confirmarlo — debe aparecer en `/admin` como venta pendiente.
+- [ ] Si cargaste `RESEND_API_KEY`: confirmar que llegó el email a `PEPY_NOTIFICATION_EMAIL`.
+- [ ] Entrar a `/admin/login` con el usuario creado en el paso 5.
+- [ ] Cambiar el estado de la venta de prueba.
+- [ ] Subir una foto real a un producto desde `/admin/products` y verificar que se vea en el sitio público.
+- [ ] Revisar el sitio en el celular (responsive).
+
+## Notificaciones por WhatsApp (fase futura)
+
+Hoy el aviso de cada venta llega por email. Cuando tengas lista tu cuenta de WhatsApp
+Business API (Meta Cloud API o Twilio), avisame y conectamos un segundo canal de
+notificación sin tocar el resto del sistema — está pensado para eso desde el diseño
+(`src/worker/services/notifications/`).

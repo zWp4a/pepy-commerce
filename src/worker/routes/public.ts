@@ -1,0 +1,156 @@
+import { Hono } from "hono";
+import { eq, inArray } from "drizzle-orm";
+import { createDb } from "../db/client";
+import { products, productImages, orders, orderItems, orderStatusHistory } from "../db/schema";
+import { createOrderSchema } from "../../shared/order";
+import { isWithinRateLimit, clientIp } from "../middleware/rate-limit";
+import { resolveImageUrl } from "../../shared/image";
+import { NotificationService } from "../services/notifications/notification-service";
+import { EmailNotificationChannel } from "../services/notifications/email-channel";
+
+export const publicRoutes = new Hono<{ Bindings: Env }>();
+
+publicRoutes.get("/products", async (c) => {
+  const db = createDb(c.env.DB);
+
+  const rows = await db
+    .select({
+      id: products.id,
+      name: products.name,
+      slug: products.slug,
+      category: products.category,
+      description: products.description,
+      priceCents: products.priceCents,
+      sizes: products.sizes,
+      imageR2Key: productImages.r2Key,
+      imageAlt: productImages.alt,
+    })
+    .from(products)
+    .leftJoin(productImages, eq(productImages.productId, products.id))
+    .where(eq(products.active, true));
+
+  const byProduct = new Map<string, (typeof rows)[number] & { images: { url: string; alt: string | null }[] }>();
+  for (const row of rows) {
+    let entry = byProduct.get(row.id);
+    if (!entry) {
+      entry = { ...row, images: [] };
+      byProduct.set(row.id, entry);
+    }
+    if (row.imageR2Key) {
+      entry.images.push({ url: resolveImageUrl(row.imageR2Key), alt: row.imageAlt });
+    }
+  }
+
+  const result = Array.from(byProduct.values()).map(({ imageR2Key, imageAlt, ...rest }) => rest);
+
+  return c.json({ products: result });
+});
+
+publicRoutes.post("/orders", async (c) => {
+  const ip = clientIp(c.req.raw.headers);
+  const allowed = await isWithinRateLimit(c.env.ORDER_LIMITER, ip);
+  if (!allowed) {
+    return c.json({ error: "Demasiados pedidos en poco tiempo. Probá de nuevo en un minuto." }, 429);
+  }
+
+  const body = await c.req.json().catch(() => null);
+  const parsed = createOrderSchema.safeParse(body);
+  if (!parsed.success) {
+    return c.json({ error: parsed.error.issues[0]?.message ?? "Datos inválidos" }, 400);
+  }
+  const input = parsed.data;
+
+  // Honeypot: silently "succeed" without persisting anything, so bots don't learn they were caught.
+  if (input.website) {
+    return c.json({ id: crypto.randomUUID() });
+  }
+
+  const db = createDb(c.env.DB);
+
+  const productIds = [...new Set(input.items.map((i) => i.productId))];
+  const dbProducts = await db.select().from(products).where(inArray(products.id, productIds));
+  const productById = new Map(dbProducts.map((p) => [p.id, p]));
+
+  const resolvedItems: {
+    productId: string;
+    productNameSnapshot: string;
+    unitPriceCentsSnapshot: number;
+    size: string;
+    quantity: number;
+    subtotalCents: number;
+  }[] = [];
+
+  for (const item of input.items) {
+    const product = productById.get(item.productId);
+    if (!product || !product.active) {
+      return c.json({ error: "Uno de los productos ya no está disponible." }, 400);
+    }
+    if (!product.sizes.includes(item.size)) {
+      return c.json({ error: `El talle ${item.size} no está disponible para ${product.name}.` }, 400);
+    }
+    resolvedItems.push({
+      productId: product.id,
+      productNameSnapshot: product.name,
+      unitPriceCentsSnapshot: product.priceCents,
+      size: item.size,
+      quantity: item.quantity,
+      subtotalCents: product.priceCents * item.quantity,
+    });
+  }
+
+  const totalCents = resolvedItems.reduce((sum, i) => sum + i.subtotalCents, 0);
+  const orderId = crypto.randomUUID();
+
+  await db.batch([
+    db.insert(orders).values({
+      id: orderId,
+      status: "pendiente",
+      customerName: input.customerName,
+      customerPhone: input.customerPhone,
+      customerNote: input.customerNote || null,
+      totalCents,
+    }),
+    ...resolvedItems.map((item) =>
+      db.insert(orderItems).values({
+        id: crypto.randomUUID(),
+        orderId,
+        ...item,
+      }),
+    ),
+    db.insert(orderStatusHistory).values({
+      id: crypto.randomUUID(),
+      orderId,
+      fromStatus: null,
+      toStatus: "pendiente",
+    }),
+  ]);
+
+  const notificationService = new NotificationService(db, [
+    new EmailNotificationChannel(c.env.RESEND_API_KEY, c.env.RESEND_FROM_EMAIL, c.env.PEPY_NOTIFICATION_EMAIL),
+  ]);
+  c.executionCtx.waitUntil(
+    notificationService.notifyNewOrder({
+      id: orderId,
+      customerName: input.customerName,
+      customerPhone: input.customerPhone,
+      customerNote: input.customerNote || null,
+      totalCents,
+      items: resolvedItems,
+    }),
+  );
+
+  return c.json({ id: orderId }, 201);
+});
+
+publicRoutes.get("/images/:key{.+}", async (c) => {
+  const key = c.req.param("key");
+  const object = await c.env.IMAGES.get(key);
+  if (!object) return c.notFound();
+
+  const headers = new Headers();
+  object.writeHttpMetadata(headers);
+  headers.set("Cache-Control", "public, max-age=31536000, immutable");
+  headers.set("ETag", object.httpEtag);
+
+  return new Response(object.body, { headers });
+});
