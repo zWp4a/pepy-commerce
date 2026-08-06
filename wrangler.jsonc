@@ -1,6 +1,8 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "pepy",
+  // Publicación de prueba. Cuando el sitio esté aprobado, cambiar a "pepy"
+  // para reemplazar el sitio definitivo (ver docs/DEPLOY.md).
+  "name": "pepy-staging",
   "main": "./src/worker/index.ts",
   "compatibility_date": "2025-01-01",
   "assets": {
