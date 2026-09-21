@@ -1,36 +1,27 @@
-import { useEffect, useState } from "react";
-import { AnimatePresence } from "framer-motion";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchProducts } from "../../lib/api-client";
-import type { Product, ProductCategory } from "../../lib/types";
+import type { Product } from "../../lib/types";
 import { CartProvider } from "../../lib/cart-context";
 import { SmoothScrollProvider } from "../../lib/SmoothScrollProvider";
-import { ScrollProgress } from "../components/ScrollProgress";
-import { AnnouncementBar } from "../components/AnnouncementBar";
 import { Header } from "../components/Header";
 import { Hero } from "../components/Hero";
-import { FeaturedCollections } from "../components/FeaturedCollections";
-import { Catalog } from "../components/Catalog";
-import { FeaturedProducts } from "../components/FeaturedProducts";
-import { EditorialBanner } from "../components/EditorialBanner";
-import { ProductGridSkeleton } from "../components/ProductCardSkeleton";
-import { BrandSection } from "../components/BrandSection";
-import { FeatureIcons } from "../components/FeatureIcons";
-import { EditorialGallery } from "../components/EditorialGallery";
-import { WhatsappCta } from "../components/WhatsappCta";
-import { InstagramSection } from "../components/InstagramSection";
-import { FAQ } from "../components/FAQ";
+import { Selection } from "../components/Selection";
+import { ServicesStrip } from "../components/ServicesStrip";
 import { Footer } from "../components/Footer";
-import { CartButton } from "../components/CartButton";
+import { MenuPanel } from "../components/MenuPanel";
 import { OrderPanel } from "../components/OrderPanel";
 import { SizeGuideModal } from "../components/SizeGuideModal";
-import { BackToTop } from "../components/BackToTop";
+import { FaqModal } from "../components/FaqModal";
+import { Toast } from "../components/Toast";
+
+type Overlay = "menu" | "cart" | "sizes" | "faq" | null;
 
 export default function Home() {
   const [products, setProducts] = useState<Product[]>([]);
   const [status, setStatus] = useState<"loading" | "ok" | "error">("loading");
-  const [cartOpen, setCartOpen] = useState(false);
-  const [sizeGuideOpen, setSizeGuideOpen] = useState(false);
-  const [categoryFilter, setCategoryFilter] = useState<"todo" | ProductCategory>("todo");
+  const [overlay, setOverlay] = useState<Overlay>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const toastTimer = useRef<number | undefined>(undefined);
 
   useEffect(() => {
     fetchProducts()
@@ -41,48 +32,67 @@ export default function Home() {
       .catch(() => setStatus("error"));
   }, []);
 
-  const handleSelectCategory = (category: ProductCategory) => {
-    setCategoryFilter(category);
-    document.getElementById("catalogo")?.scrollIntoView({ behavior: "smooth", block: "start" });
-  };
+  useEffect(() => () => window.clearTimeout(toastTimer.current), []);
+
+  const showToast = useCallback((message: string) => {
+    setToast(message);
+    window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => setToast(null), 2200);
+  }, []);
+
+  const close = useCallback(() => setOverlay(null), []);
 
   return (
     <CartProvider>
       <SmoothScrollProvider>
-        <ScrollProgress />
-        <div className="min-h-screen bg-cream">
-          <AnnouncementBar />
-          <Header onCartClick={() => setCartOpen(true)} />
-          <Hero />
-          {status === "loading" && <ProductGridSkeleton />}
-          {status === "error" && (
-            <p className="mx-auto max-w-6xl px-4 py-16 text-red-600 sm:px-6">
-              No pudimos cargar el catálogo. Probá de nuevo en unos minutos.
-            </p>
-          )}
-          {status === "ok" && (
-            <>
-              <FeaturedCollections products={products} onSelectCategory={handleSelectCategory} />
-              <Catalog products={products} activeTab={categoryFilter} onTabChange={setCategoryFilter} />
-              <FeaturedProducts products={products} />
-            </>
-          )}
-          <EditorialBanner />
-          <BrandSection />
-          <FeatureIcons onOpenSizeGuide={() => setSizeGuideOpen(true)} />
-          <EditorialGallery />
-          <WhatsappCta />
-          <InstagramSection />
-          <FAQ />
-          <Footer onOpenSizeGuide={() => setSizeGuideOpen(true)} />
-          <CartButton onClick={() => setCartOpen(true)} />
-          <BackToTop />
-          <AnimatePresence>
-            {cartOpen && <OrderPanel onClose={() => setCartOpen(false)} />}
-          </AnimatePresence>
-          <AnimatePresence>
-            {sizeGuideOpen && <SizeGuideModal onClose={() => setSizeGuideOpen(false)} />}
-          </AnimatePresence>
+        <div className="pepy">
+          <Header onMenuClick={() => setOverlay("menu")} onCartClick={() => setOverlay("cart")} />
+
+          <main>
+            <Hero />
+
+            {status === "loading" && (
+              <section className="selection" id="seleccion">
+                <div className="pepy-wrap">
+                  <h2 className="section-title">Descubrir la selección</h2>
+                  <p className="copy" style={{ textAlign: "center", marginTop: "28px" }}>
+                    Cargando el catálogo…
+                  </p>
+                </div>
+              </section>
+            )}
+
+            {status === "error" && (
+              <section className="selection" id="seleccion">
+                <div className="pepy-wrap">
+                  <h2 className="section-title">Descubrir la selección</h2>
+                  <p className="copy" style={{ textAlign: "center", marginTop: "28px" }}>
+                    No pudimos cargar el catálogo. Probá de nuevo en unos minutos.
+                  </p>
+                </div>
+              </section>
+            )}
+
+            {status === "ok" && (
+              <Selection products={products} onAdded={showToast} onOpenSizes={() => setOverlay("sizes")} />
+            )}
+
+            <ServicesStrip />
+          </main>
+
+          <Footer onOpenSizes={() => setOverlay("sizes")} onOpenFaq={() => setOverlay("faq")} />
+
+          <MenuPanel
+            open={overlay === "menu"}
+            onClose={close}
+            onOpenSizes={() => setOverlay("sizes")}
+            onOpenFaq={() => setOverlay("faq")}
+          />
+          <OrderPanel open={overlay === "cart"} onClose={close} />
+          <SizeGuideModal open={overlay === "sizes"} onClose={close} />
+          <FaqModal open={overlay === "faq"} onClose={close} />
+
+          <Toast message={toast} />
         </div>
       </SmoothScrollProvider>
     </CartProvider>

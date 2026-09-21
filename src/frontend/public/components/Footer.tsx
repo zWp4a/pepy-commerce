@@ -1,166 +1,126 @@
 import { useState } from "react";
-import { motion } from "framer-motion";
-import { whatsappLink } from "../../lib/whatsapp";
-import { EASE_PREMIUM } from "../../lib/motion";
-import { Reveal } from "./Reveal";
+import { whatsappLink, PEPY_WHATSAPP_NUMBER } from "../../lib/whatsapp";
 
-function InstagramIcon() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-      <rect x="3" y="3" width="18" height="18" rx="5" />
-      <circle cx="12" cy="12" r="4" />
-      <circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none" />
-    </svg>
-  );
+const CONSULTA = "Hola, vi la web de Pepy y quiero hacer una consulta.";
+const PEDIDO = "Hola, tengo una consulta sobre mi pedido.";
+
+function prettyPhone(raw: string): string {
+  // 59896989572 → +598 96 989 572
+  const m = raw.match(/^(\d{3})(\d{2})(\d{3})(\d{3})$/);
+  return m ? `+${m[1]} ${m[2]} ${m[3]} ${m[4]}` : `+${raw}`;
 }
 
-function WhatsappIcon() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-      <path
-        d="M12 3a9 9 0 0 0-7.7 13.6L3 21l4.5-1.3A9 9 0 1 0 12 3Z"
-        strokeLinejoin="round"
-        strokeLinecap="round"
-      />
-      <path
-        d="M8.5 8.8c.2-.5.5-.5.8-.5h.5c.2 0 .4 0 .6.4.2.5.7 1.6.7 1.8s0 .3-.2.5c-.1.2-.3.3-.4.5-.1.1-.3.3-.1.6.2.3.8 1.2 1.7 1.9 1.2.9 2 1.2 2.3 1.3.3.1.5.1.6-.1.2-.2.7-.8.9-1 .2-.2.4-.2.6-.1l1.6.8c.2.1.4.2.4.3.1.2.1.9-.2 1.4-.3.6-1.4 1.2-2 1.2-.5.1-1.1.1-3.6-.9-3-1.2-4.9-4.2-5-4.4-.1-.2-.9-1.2-.9-2.3 0-1.1.6-1.7.8-1.9Z"
-        fill="currentColor"
-        stroke="none"
-      />
-    </svg>
-  );
-}
-
-export function Footer({ onOpenSizeGuide }: { onOpenSizeGuide: () => void }) {
+export function Footer({ onOpenSizes, onOpenFaq }: { onOpenSizes: () => void; onOpenFaq: () => void }) {
   const [email, setEmail] = useState("");
 
-  const newsletterHref = whatsappLink(
-    email
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const text = email
       ? `Hola, quiero sumarme a las novedades de Pepy. Mi email es ${email}.`
-      : "Hola, quiero sumarme a las novedades de Pepy.",
-  );
+      : "Hola, quiero sumarme a las novedades de Pepy.";
+    window.open(whatsappLink(text), "_blank", "noreferrer");
+  };
 
   return (
-    <footer id="contacto" className="border-t border-ink/5 bg-white">
-      <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
-        <div className="grid grid-cols-1 gap-12 sm:grid-cols-2 lg:grid-cols-4">
-          <Reveal>
-            <a href="/" className="font-serif text-2xl text-ink">
-              Pepy
-            </a>
-            <p className="mt-3 max-w-xs text-sm text-ink/60">
-              Lencería elegida para acompañarte todos los días. Una marca boutique pensada para cuerpos reales.
-            </p>
-            <div className="mt-5 flex items-center gap-3">
-              <a
-                href="https://www.instagram.com/pepylingerie/"
-                target="_blank"
-                rel="noreferrer"
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-ink/10 text-ink transition hover:bg-ink/5"
-                aria-label="Instagram"
-              >
-                <InstagramIcon />
-              </a>
-              <a
-                href={whatsappLink("Hola, vi la web de Pepy y quiero hacer una consulta.")}
-                target="_blank"
-                rel="noreferrer"
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-ink/10 text-ink transition hover:bg-ink/5"
-                aria-label="WhatsApp"
-              >
-                <WhatsappIcon />
-              </a>
-            </div>
-          </Reveal>
-
-          <Reveal delay={0.05}>
-            <p className="text-sm font-medium text-ink">Tienda</p>
-            <ul className="mt-4 space-y-3 text-sm text-ink/60">
+    <footer className="footer" id="contacto">
+      <div className="pepy-wrap">
+        <div className="footer__cols">
+          <div>
+            <h4>Tienda</h4>
+            <ul>
               <li>
-                <a href="#catalogo" className="hover:text-ink">
-                  Catálogo
+                <a className="ulink" href="#seleccion">
+                  La selección
                 </a>
               </li>
               <li>
-                <a href="#esencia" className="hover:text-ink">
-                  Nosotras
+                <a className="ulink" href={whatsappLink(CONSULTA)} target="_blank" rel="noreferrer">
+                  Comprar por WhatsApp
                 </a>
               </li>
               <li>
                 <a
-                  href={whatsappLink("Hola, vi la web de Pepy y quiero hacer una consulta.")}
+                  className="ulink"
+                  href="https://www.instagram.com/pepylingerie/"
                   target="_blank"
                   rel="noreferrer"
-                  className="hover:text-ink"
                 >
-                  Comprar por WhatsApp
+                  Instagram
                 </a>
               </li>
             </ul>
-          </Reveal>
+          </div>
 
-          <Reveal delay={0.1}>
-            <p className="text-sm font-medium text-ink">Ayuda</p>
-            <ul className="mt-4 space-y-3 text-sm text-ink/60">
-              <li>Envíos a todo Uruguay</li>
+          <div>
+            <h4>Ayuda</h4>
+            <ul>
               <li>
-                <button type="button" onClick={onOpenSizeGuide} className="hover:text-ink">
+                <button type="button" className="ulink" onClick={onOpenSizes}>
                   Guía de talles
                 </button>
               </li>
               <li>
-                <a href="#faq" className="hover:text-ink">
+                <button type="button" className="ulink" onClick={onOpenFaq}>
                   Preguntas frecuentes
-                </a>
+                </button>
               </li>
               <li>
-                <a
-                  href={whatsappLink("Hola, tengo una consulta sobre mi pedido.")}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="hover:text-ink"
-                >
-                  Contacto
+                <a className="ulink" href={whatsappLink(PEDIDO)} target="_blank" rel="noreferrer">
+                  Consultar un pedido
                 </a>
               </li>
             </ul>
-          </Reveal>
+          </div>
 
-          <Reveal delay={0.15}>
-            <p className="text-sm font-medium text-ink">Novedades</p>
-            <p className="mt-4 text-sm text-ink/60">Sumate y enterate primero de nuevas colecciones.</p>
-            <form
-              className="mt-4 flex gap-2"
-              onSubmit={(e) => {
-                e.preventDefault();
-                window.open(newsletterHref, "_blank", "noreferrer");
-              }}
-            >
+          <div>
+            <h4>Contacto</h4>
+            <ul>
+              <li>
+                <a className="ulink" href={whatsappLink(CONSULTA)} target="_blank" rel="noreferrer">
+                  <span className="num">{prettyPhone(PEPY_WHATSAPP_NUMBER)}</span>
+                </a>
+              </li>
+              <li>
+                <span
+                  style={{
+                    fontFamily: "var(--mono)",
+                    fontSize: "10px",
+                    letterSpacing: "0.2em",
+                    textTransform: "uppercase",
+                    color: "var(--on-navy-soft)",
+                  }}
+                >
+                  Montevideo, Uruguay
+                </span>
+              </li>
+            </ul>
+          </div>
+
+          <div>
+            <h4>Novedades</h4>
+            <p>Enterate primero de las nuevas colecciones, las ediciones limitadas y los reingresos.</p>
+            <form className="nl" onSubmit={handleSubmit}>
+              <label className="sr" htmlFor="nl-email">
+                Tu correo electrónico
+              </label>
               <input
+                id="nl-email"
                 type="email"
                 required
+                placeholder="Su correo electrónico"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="Tu email"
-                className="w-full min-w-0 rounded-full border border-ink/15 bg-cream px-4 py-2 text-sm text-ink"
               />
-              <motion.button
-                type="submit"
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
-                transition={{ duration: 0.2, ease: EASE_PREMIUM }}
-                className="shrink-0 rounded-full bg-ink px-4 py-2 text-sm font-medium text-white"
-                aria-label="Sumarme"
-              >
-                →
-              </motion.button>
+              <button type="submit">
+                OK <span aria-hidden="true">→</span>
+              </button>
             </form>
-            <p className="mt-2 text-xs text-ink/40">Te escribimos por WhatsApp para confirmar.</p>
-          </Reveal>
+          </div>
         </div>
 
-        <div className="mt-14 border-t border-ink/5 pt-6 text-center text-sm text-ink/50">
-          <p>© {new Date().getFullYear()} Pepy. Todos los derechos reservados.</p>
+        <div className="footer__end">
+          <span>© {new Date().getFullYear()} Pepy</span>
+          <span>Montevideo, Uruguay</span>
         </div>
       </div>
     </footer>
