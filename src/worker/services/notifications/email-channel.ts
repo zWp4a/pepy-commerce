@@ -14,7 +14,7 @@ export class EmailNotificationChannel implements NotificationChannel {
   readonly name = "email" as const;
 
   constructor(
-    private readonly apiKey: string,
+    private readonly apiKey: string | undefined,
     private readonly fromEmail: string,
     private readonly toEmail: string,
   ) {}
