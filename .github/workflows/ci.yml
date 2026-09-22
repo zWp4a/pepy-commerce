@@ -20,6 +20,9 @@ jobs:
       - name: Instalar dependencias
         run: npm ci
 
+      # `worker-configuration.d.ts` lo genera wrangler a partir de
+      # wrangler.jsonc y está en .gitignore, así que en un clon limpio no
+      # existe y tsc no encuentra Env, D1Database ni RateLimit.
       - name: Chequeo de tipos
         run: npm run typecheck
 
