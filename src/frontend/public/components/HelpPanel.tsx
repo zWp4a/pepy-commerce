@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Modal, CloseButton } from "./Overlay";
+import { SidePanel, CloseButton } from "./Overlay";
+import { whatsappLink } from "../../lib/whatsapp";
 
 const QUESTIONS = [
   {
@@ -43,18 +44,47 @@ function FaqItem({ q, a }: { q: string; a: string }) {
   );
 }
 
-export function FaqModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function HelpPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
-    <Modal open={open} onClose={onClose} label="Preguntas frecuentes">
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "18px" }}>
-        <p className="panel__title">Preguntas frecuentes</p>
+    <SidePanel open={open} onClose={onClose} label="Ayuda">
+      <div className="panel__top">
+        <p className="label">Ayuda</p>
         <CloseButton onClick={onClose} />
       </div>
-      <div style={{ marginTop: "22px", borderTop: "1px solid var(--line)" }}>
+
+      <p className="prose">¿Dudas con un talle, un envío o un pedido? Escribinos y te respondemos.</p>
+
+      <a
+        className="btn btn--solid btn--block"
+        style={{ marginTop: "20px" }}
+        href={whatsappLink("Hola, tengo una consulta.")}
+        target="_blank"
+        rel="noreferrer"
+      >
+        Escribir por WhatsApp <span aria-hidden="true">→</span>
+      </a>
+
+      <p className="label" style={{ marginTop: "38px" }}>
+        Preguntas frecuentes
+      </p>
+      <div style={{ marginTop: "14px", borderTop: "1px solid var(--line)" }}>
         {QUESTIONS.map((item) => (
           <FaqItem key={item.q} q={item.q} a={item.a} />
         ))}
       </div>
-    </Modal>
+    </SidePanel>
+  );
+}
+
+export function HelpButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button type="button" className="help" onClick={onClick}>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M9.6 9.3a2.5 2.5 0 1 1 3.3 2.4c-.6.2-.9.8-.9 1.4v.4" strokeLinecap="round" />
+        <circle cx="12" cy="17" r=".6" fill="currentColor" />
+      </svg>
+      Ayuda
+    </button>
   );
 }

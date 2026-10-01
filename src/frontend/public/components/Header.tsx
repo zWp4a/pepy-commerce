@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { useCart } from "../../lib/cart-context";
 import { whatsappLink } from "../../lib/whatsapp";
+import { goToCatalog } from "../../lib/anchors";
 
 const CONSULTA = "Hola, vi la web de Pepy y quiero hacer una consulta.";
 
 function BagIcon() {
   return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.25" aria-hidden="true">
+    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
       <path d="M6 8h12l-1 12H7L6 8Z" strokeLinejoin="round" />
       <path d="M9 8V6a3 3 0 0 1 6 0v2" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
@@ -15,24 +16,36 @@ function BagIcon() {
 
 function WhatsappIcon() {
   return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.25" aria-hidden="true">
+    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
       <path d="M12 3a9 9 0 0 0-7.7 13.6L3 21l4.5-1.3A9 9 0 1 0 12 3Z" strokeLinejoin="round" strokeLinecap="round" />
     </svg>
   );
 }
 
-export function Header({ onMenuClick, onCartClick }: { onMenuClick: () => void; onCartClick: () => void }) {
+export function Header({
+  query,
+  onQueryChange,
+  onMenuClick,
+  onCartClick,
+  onSearchSubmit,
+}: {
+  query: string;
+  onQueryChange: (value: string) => void;
+  onMenuClick: () => void;
+  onCartClick: () => void;
+  onSearchSubmit: () => void;
+}) {
   const { count } = useCart();
   const [solid, setSolid] = useState(false);
   const [pop, setPop] = useState(false);
   const previousCount = useRef(count);
 
-  // El header flota en blanco sobre el hero y se vuelve crema al dejarlo
-  // atrás, así que el umbral es la altura real del hero, no un valor fijo.
+  // El fondo del header aparece recién al dejar atrás la banda de campaña,
+  // así que el umbral es su altura real, no un valor fijo.
   useEffect(() => {
     const onScroll = () => {
-      const hero = document.querySelector<HTMLElement>(".hero");
-      const trigger = hero ? hero.offsetHeight - 64 : 40;
+      const band = document.querySelector<HTMLElement>(".band");
+      const trigger = band ? band.offsetHeight - 64 : 40;
       setSolid(window.scrollY > trigger);
     };
     onScroll();
@@ -47,9 +60,9 @@ export function Header({ onMenuClick, onCartClick }: { onMenuClick: () => void; 
   useEffect(() => {
     if (count > previousCount.current) {
       setPop(true);
-      const timer = setTimeout(() => setPop(false), 450);
+      const timer = window.setTimeout(() => setPop(false), 450);
       previousCount.current = count;
-      return () => clearTimeout(timer);
+      return () => window.clearTimeout(timer);
     }
     previousCount.current = count;
   }, [count]);
@@ -58,20 +71,45 @@ export function Header({ onMenuClick, onCartClick }: { onMenuClick: () => void; 
     <header className={`header${solid ? " is-solid" : ""}`}>
       <div className="pepy-wrap header__in">
         <div>
-          <button type="button" className="burger" onClick={onMenuClick} aria-label="Abrir menú" aria-expanded={false}>
+          <button type="button" className="burger" onClick={onMenuClick} aria-label="Abrir menú">
             <span className="burger__bars" aria-hidden="true">
               <i />
               <i />
             </span>
-            <span className="burger__label">Menú</span>
+            <span className="mono">Menú</span>
           </button>
         </div>
 
-        <a href="#top" className="wordmark" aria-label="Pepy, inicio">
+        <a href="#catalogo" className="wordmark" aria-label="Pepy, inicio" onClick={goToCatalog}>
           Pepy
         </a>
 
         <div className="header__right">
+          <form
+            className="search"
+            role="search"
+            onSubmit={(e) => {
+              e.preventDefault();
+              onSearchSubmit();
+            }}
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <circle cx="11" cy="11" r="7" />
+              <path d="m20 20-3.5-3.5" strokeLinecap="round" />
+            </svg>
+            <label className="sr" htmlFor="pepy-search">
+              Buscar
+            </label>
+            <input
+              id="pepy-search"
+              type="search"
+              placeholder="Buscar"
+              autoComplete="off"
+              value={query}
+              onChange={(e) => onQueryChange(e.target.value)}
+            />
+          </form>
+
           <a
             className="ico"
             href={whatsappLink(CONSULTA)}
@@ -81,6 +119,7 @@ export function Header({ onMenuClick, onCartClick }: { onMenuClick: () => void; 
           >
             <WhatsappIcon />
           </a>
+
           <button type="button" className="ico" onClick={onCartClick} aria-label="Ver mi pedido">
             <BagIcon />
             {count > 0 && <span className={`count${pop ? " pop" : ""}`}>{count}</span>}

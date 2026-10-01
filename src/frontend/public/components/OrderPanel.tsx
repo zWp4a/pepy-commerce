@@ -51,29 +51,29 @@ export function OrderPanel({ open, onClose }: { open: boolean; onClose: () => vo
   };
 
   return (
-    <SidePanel open={open} onClose={handleClose} side="right" label="Mi pedido">
+    <SidePanel open={open} onClose={handleClose} label="Mi pedido">
       <div className="panel__top">
-        <p className="panel__title">Mi pedido</p>
+        <p className="label">Mi pedido</p>
         <CloseButton onClick={handleClose} />
       </div>
 
       {status === "success" ? (
         <div style={{ marginTop: "64px", textAlign: "center" }}>
           <p style={{ fontFamily: "var(--mono)", fontSize: "22px", margin: 0 }}>✓</p>
-          <p className="panel__title" style={{ marginTop: "18px" }}>
+          <p className="label" style={{ marginTop: "18px" }}>
             Pedido recibido
           </p>
-          <p className="copy" style={{ margin: "14px auto 0" }}>
+          <p className="prose" style={{ margin: "14px auto 0" }}>
             Referencia <span className="num" style={{ fontFamily: "var(--mono)" }}>#{orderId?.slice(0, 8)}</span>. Pepy
             se va a poner en contacto por WhatsApp para coordinar el pago y la entrega.
           </p>
-          <button type="button" className="btn btn--ghost" style={{ marginTop: "28px" }} onClick={handleClose}>
+          <button type="button" className="btn" style={{ marginTop: "28px" }} onClick={handleClose}>
             Cerrar
           </button>
         </div>
       ) : (
         <>
-          {items.length === 0 && <p className="copy">Todavía no agregaste productos.</p>}
+          {items.length === 0 && <p className="prose">Todavía no agregaste productos.</p>}
 
           {items.map((item) => (
             <div className="row" key={item.key}>
@@ -115,7 +115,7 @@ export function OrderPanel({ open, onClose }: { open: boolean; onClose: () => vo
                   borderTop: "1px solid var(--line)",
                 }}
               >
-                <span className="kicker">Total</span>
+                <span className="label">Total</span>
                 <span className="num" style={{ fontFamily: "var(--mono)", fontSize: "15px" }}>
                   {formatPrice(totalCents)}
                 </span>
@@ -174,17 +174,17 @@ export function OrderPanel({ open, onClose }: { open: boolean; onClose: () => vo
                 />
 
                 {status === "error" && (
-                  <p className="copy" style={{ color: "#b3261e", textAlign: "center" }}>
+                  <p className="prose" style={{ color: "#b3261e", textAlign: "center" }}>
                     {errorMessage}
                   </p>
                 )}
 
-                <button type="submit" className="btn btn--block" disabled={status === "submitting"}>
+                <button type="submit" className="btn btn--solid btn--block" disabled={status === "submitting"}>
                   {status === "submitting" ? "Enviando…" : "Confirmar pedido"}
                 </button>
 
                 <p
-                  className="copy"
+                  className="prose"
                   style={{
                     textAlign: "center",
                     fontFamily: "var(--mono)",

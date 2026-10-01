@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { whatsappLink, PEPY_WHATSAPP_NUMBER } from "../../lib/whatsapp";
+import { goToCatalog } from "../../lib/anchors";
 
 const CONSULTA = "Hola, vi la web de Pepy y quiero hacer una consulta.";
 const PEDIDO = "Hola, tengo una consulta sobre mi pedido.";
@@ -10,7 +11,7 @@ function prettyPhone(raw: string): string {
   return m ? `+${m[1]} ${m[2]} ${m[3]} ${m[4]}` : `+${raw}`;
 }
 
-export function Footer({ onOpenSizes, onOpenFaq }: { onOpenSizes: () => void; onOpenFaq: () => void }) {
+export function Footer({ onOpenSizes, onOpenHelp }: { onOpenSizes: () => void; onOpenHelp: () => void }) {
   const [email, setEmail] = useState("");
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -29,8 +30,8 @@ export function Footer({ onOpenSizes, onOpenFaq }: { onOpenSizes: () => void; on
             <h4>Tienda</h4>
             <ul>
               <li>
-                <a className="ulink" href="#seleccion">
-                  La selección
+                <a className="ulink" href="#catalogo" onClick={goToCatalog}>
+                  El catálogo
                 </a>
               </li>
               <li>
@@ -60,7 +61,7 @@ export function Footer({ onOpenSizes, onOpenFaq }: { onOpenSizes: () => void; on
                 </button>
               </li>
               <li>
-                <button type="button" className="ulink" onClick={onOpenFaq}>
+                <button type="button" className="ulink" onClick={onOpenHelp}>
                   Preguntas frecuentes
                 </button>
               </li>

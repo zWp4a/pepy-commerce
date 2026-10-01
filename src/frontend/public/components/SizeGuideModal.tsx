@@ -1,4 +1,4 @@
-import { Modal, CloseButton } from "./Overlay";
+import { Centered, CloseButton } from "./Overlay";
 import { whatsappLink } from "../../lib/whatsapp";
 
 const BRA_SIZES = [
@@ -20,7 +20,7 @@ const GENERAL_SIZES = [
 
 function SizeTable({ rows }: { rows: { talle: string; contorno: string }[] }) {
   return (
-    <table style={{ marginTop: "9px" }}>
+    <table style={{ marginTop: "8px" }}>
       <thead>
         <tr>
           <th>Talle</th>
@@ -41,36 +41,36 @@ function SizeTable({ rows }: { rows: { talle: string; contorno: string }[] }) {
 
 export function SizeGuideModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
-    <Modal open={open} onClose={onClose} label="Guía de talles">
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "18px" }}>
-        <p className="panel__title">Guía de talles</p>
+    <Centered open={open} onClose={onClose} label="Guía de talles" variant="modal">
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "16px" }}>
+        <p className="label">Guía de talles</p>
         <CloseButton onClick={onClose} />
       </div>
 
-      <p className="copy" style={{ marginTop: "18px" }}>
+      <p className="prose" style={{ marginTop: "16px" }}>
         Medí el contorno debajo del busto, en centímetros, con la cinta bien horizontal y sin ajustar. Estas medidas
         son orientativas — si estás entre dos talles, escribinos y te ayudamos a elegir.
       </p>
 
-      <h4 className="kicker" style={{ marginTop: "30px" }}>
+      <h4 className="label" style={{ marginTop: "28px" }}>
         Corpiños, conjuntos y bodies
       </h4>
       <SizeTable rows={BRA_SIZES} />
 
-      <h4 className="kicker" style={{ marginTop: "30px" }}>
+      <h4 className="label" style={{ marginTop: "28px" }}>
         Pijamas y prendas generales
       </h4>
       <SizeTable rows={GENERAL_SIZES} />
 
       <a
-        className="btn btn--ghost"
-        style={{ marginTop: "30px" }}
+        className="btn"
+        style={{ marginTop: "28px" }}
         href={whatsappLink("Hola, tengo una duda con el talle.")}
         target="_blank"
         rel="noreferrer"
       >
         Consultar por WhatsApp <span aria-hidden="true">→</span>
       </a>
-    </Modal>
+    </Centered>
   );
 }
