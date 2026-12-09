@@ -1746,3 +1746,142 @@ body {
     transition: none;
   }
 }
+
+/* ============================================================
+   COLECCIONES
+   Cada colección trae su letra y su color (src/shared/collections.ts)
+   como variables --c-*. `.coll-name` las aplica; sin colección queda la
+   serif en cursiva de siempre. --c-scale empareja las cursivas, que a
+   igual tamaño se ven mucho más chicas que una serif.
+============================================================ */
+
+.coll-name {
+  font-family: var(--c-font, var(--serif));
+  font-style: var(--c-style, italic);
+  font-weight: var(--c-weight, 500);
+  color: var(--c-accent, inherit);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* Pestañas: las colecciones en su letra; Todo y Favoritos, en etiqueta. */
+.filters button.is-coll {
+  font-size: calc(17px * var(--c-scale, 1));
+  line-height: 1;
+  letter-spacing: 0;
+  text-transform: none;
+  margin-right: 0;
+  padding-block: 4px 7px;
+  opacity: 0.55;
+  transition: opacity 0.35s var(--ease);
+}
+
+.filters button.is-coll:hover,
+.filters button.is-coll.is-on {
+  opacity: 1;
+}
+
+.filters button.is-coll::after {
+  background: var(--c-accent);
+}
+
+.filters button.is-coll sup {
+  font-family: var(--sans);
+  font-style: normal;
+  vertical-align: calc(9px * var(--c-scale, 1));
+}
+
+/* Cabecera de la colección que se está mirando. */
+.coll-head {
+  background: var(--c-tint);
+  text-align: center;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: clamp(22px, 4vw, 40px) 20px clamp(24px, 4vw, 42px);
+  margin-bottom: 18px;
+  transition:
+    opacity 0.45s var(--ease),
+    transform 0.6s var(--slow);
+}
+
+.coll-head.is-out {
+  opacity: 0;
+  transform: translateY(8px);
+}
+
+.coll-head .label {
+  color: var(--c-accent);
+}
+
+.coll-head__name {
+  font-size: calc(clamp(2.5rem, 6vw, 4rem) * var(--c-scale, 1));
+  line-height: 1.05;
+}
+
+.coll-head__tagline {
+  font-family: var(--sans);
+  font-weight: 300;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--soft);
+  max-width: 36ch;
+}
+
+/* En la grilla y la ficha. */
+.tile__coll,
+.sheet__coll {
+  font-family: var(--sans);
+  font-size: 9.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.24em;
+  color: var(--c-accent, var(--soft));
+}
+
+.tile__coll {
+  margin-bottom: -2px;
+}
+
+.tile__name.coll-name {
+  font-size: calc(clamp(1.15rem, 1.5vw, 1.35rem) * var(--c-scale, 1));
+  line-height: 1.15;
+}
+
+.sheet__name.coll-name {
+  font-size: calc(clamp(1.8rem, 2.8vw, 2.4rem) * var(--c-scale, 1));
+  line-height: 1.2;
+}
+
+/* Menú: colecciones grandes en su letra; las prendas, abajo y chicas. */
+.menu__list button.coll-name {
+  font-family: var(--c-font);
+  font-style: var(--c-style);
+  font-weight: var(--c-weight);
+  color: var(--c-accent);
+  font-size: calc(clamp(1.6rem, 3.2vw, 2.3rem) * var(--c-scale, 1));
+  line-height: 1.1;
+}
+
+.menu__kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+  margin-top: 14px;
+}
+
+.menu__kinds button {
+  font-family: var(--sans);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.2em;
+  color: var(--soft);
+  background: none;
+  border: 0;
+  padding: 2px 0;
+  cursor: pointer;
+  transition: color 0.3s var(--ease);
+}
+
+.menu__kinds button:hover {
+  color: var(--navy);
+}

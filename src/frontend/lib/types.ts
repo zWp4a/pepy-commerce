@@ -1,3 +1,5 @@
+import type { CollectionSlug } from "../../shared/collections";
+
 export type ProductCategory = "conjuntos" | "bodies" | "corpinos" | "pijamas" | "accesorios" | "regalos";
 
 export type Product = {
@@ -5,6 +7,7 @@ export type Product = {
   name: string;
   slug: string;
   category: ProductCategory;
+  collection: CollectionSlug | null;
   description: string | null;
   priceCents: number;
   sizes: string[];

@@ -12,6 +12,7 @@ import {
 import { CATEGORY_LABELS, type ProductCategory } from "../../lib/types";
 import { resolveImageUrl } from "../../../shared/image";
 import { PRODUCT_CATEGORIES } from "../../../shared/product";
+import { COLLECTIONS, type CollectionSlug } from "../../../shared/collections";
 
 export default function ProductForm() {
   const { id } = useParams<{ id: string }>();
@@ -21,6 +22,7 @@ export default function ProductForm() {
   const [product, setProduct] = useState<AdminProduct | null>(null);
   const [name, setName] = useState("");
   const [category, setCategory] = useState<ProductCategory>("conjuntos");
+  const [collection, setCollection] = useState<CollectionSlug | "">("");
   const [description, setDescription] = useState("");
   const [price, setPrice] = useState("");
   const [sizesText, setSizesText] = useState("");
@@ -39,6 +41,7 @@ export default function ProductForm() {
         setProduct(found);
         setName(found.name);
         setCategory(found.category);
+        setCollection(found.collection ?? "");
         setDescription(found.description ?? "");
         setPrice((found.priceCents / 100).toString());
         setSizesText(found.sizes.join(", "));
@@ -60,10 +63,10 @@ export default function ProductForm() {
 
     try {
       if (isNew) {
-        const created = await createProduct({ name, category, description, priceCents, sizes, active });
+        const created = await createProduct({ name, category, collection: collection || null, description, priceCents, sizes, active });
         navigate(`/admin/products/${created.id}`, { replace: true });
       } else if (id) {
-        await updateProduct(id, { name, category, description, priceCents, sizes, active });
+        await updateProduct(id, { name, category, collection: collection || null, description, priceCents, sizes, active });
         setSaveStatus("idle");
       }
     } catch (err) {
@@ -131,6 +134,24 @@ export default function ProductForm() {
               {PRODUCT_CATEGORIES.map((c) => (
                 <option key={c} value={c}>
                   {CATEGORY_LABELS[c]}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="text-sm text-ink/70" htmlFor="collection">
+              Colección
+            </label>
+            <select
+              id="collection"
+              value={collection}
+              onChange={(e) => setCollection(e.target.value as CollectionSlug | "")}
+              className="mt-1 w-full rounded-xl border border-ink/15 px-3 py-2 text-sm text-ink"
+            >
+              <option value="">Sin colección</option>
+              {COLLECTIONS.map((c) => (
+                <option key={c.slug} value={c.slug}>
+                  {c.name}
                 </option>
               ))}
             </select>

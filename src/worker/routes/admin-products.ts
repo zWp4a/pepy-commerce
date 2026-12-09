@@ -56,6 +56,7 @@ adminProductsRoutes.post("/", async (c) => {
     name: parsed.data.name,
     slug,
     category: parsed.data.category,
+    collection: parsed.data.collection ?? null,
     description: parsed.data.description || null,
     priceCents: parsed.data.priceCents,
     sizes: parsed.data.sizes,
@@ -81,6 +82,7 @@ adminProductsRoutes.patch("/:id", async (c) => {
     updates.slug = await uniqueSlug(db, slugify(parsed.data.name), id);
   }
   if (parsed.data.category !== undefined) updates.category = parsed.data.category;
+  if (parsed.data.collection !== undefined) updates.collection = parsed.data.collection;
   if (parsed.data.description !== undefined) updates.description = parsed.data.description || null;
   if (parsed.data.priceCents !== undefined) updates.priceCents = parsed.data.priceCents;
   if (parsed.data.sizes !== undefined) updates.sizes = parsed.data.sizes;

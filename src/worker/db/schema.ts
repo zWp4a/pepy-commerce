@@ -8,6 +8,8 @@ export const products = sqliteTable("products", {
   category: text("category", {
     enum: ["conjuntos", "bodies", "corpinos", "pijamas", "accesorios", "regalos"],
   }).notNull(),
+  /** Slug de una colección de `src/shared/collections.ts`, o null. */
+  collection: text("collection"),
   description: text("description"),
   priceCents: integer("price_cents").notNull(),
   sizes: text("sizes", { mode: "json" }).$type<string[]>().notNull(),

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Centered, CloseButton } from "./Overlay";
 import { CATEGORY_LABELS, type Product } from "../../lib/types";
 import { formatPrice } from "../../lib/format";
@@ -7,6 +7,7 @@ import { toggleFavorite, useFavorites } from "../../lib/favorites";
 import { buzz, flyToBag } from "../../lib/delight";
 import { productWhatsappLink } from "../../lib/whatsapp";
 import { imageSrcSet } from "../../../shared/image";
+import { collectionVars, getCollection } from "../../../shared/collections";
 import { HeartIcon } from "./ProductTile";
 
 function ShareIcon() {
@@ -61,6 +62,7 @@ export function ProductSheet({
   const last = useRef<Product | null>(null);
   if (product) last.current = product;
   const p = product ?? last.current;
+  const coll = getCollection(p?.collection);
 
   const favorite = p ? favorites.includes(p.id) : false;
 
@@ -132,14 +134,19 @@ export function ProductSheet({
             )}
           </div>
 
-          <div className="sheet__body" ref={body}>
+          <div className="sheet__body" ref={body} style={collectionVars(coll) as CSSProperties}>
             <div className="sheet__top">
               <div>
                 <p className="label">
+                  {coll ? (
+                    <>
+                      <span className="sheet__coll">{coll.name}</span> ·{" "}
+                    </>
+                  ) : null}
                   {CATEGORY_LABELS[p.category]}
                   {p.isNew && " · Nuevo"}
                 </p>
-                <h2 className="display sheet__name" style={{ marginTop: "12px" }}>
+                <h2 className={`display sheet__name${coll ? " coll-name" : ""}`} style={{ marginTop: "12px" }}>
                   {p.name}
                 </h2>
               </div>

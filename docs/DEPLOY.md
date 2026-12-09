@@ -56,6 +56,10 @@ Body Alma y a Gift Card su propia foto en vez del collage. No toca productos ni 
 subidas desde el panel. Si se publica el código antes de correrla, las fotos se siguen
 viendo igual (el código resuelve la clave vieja), salvo esos dos productos.
 
+La `0002_colecciones` agrega la columna `collection` y reparte las prendas de muestra
+en colecciones. **Esta sí hay que correrla antes de publicar el código**: el catálogo
+lee esa columna y, sin ella, `/api/products` da error y la tienda se ve vacía.
+
 ## 4. Crear el bucket de imágenes (R2)
 
 ```bash

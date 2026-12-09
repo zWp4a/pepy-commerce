@@ -1,4 +1,5 @@
 import type { ProductCategory } from "../../lib/types";
+import type { CollectionSlug } from "../../../shared/collections";
 
 export type AdminProductImage = { id: string; productId: string; r2Key: string; alt: string | null; sortOrder: number };
 
@@ -7,6 +8,7 @@ export type AdminProduct = {
   name: string;
   slug: string;
   category: ProductCategory;
+  collection: CollectionSlug | null;
   description: string | null;
   priceCents: number;
   sizes: string[];
@@ -19,6 +21,7 @@ export type AdminProduct = {
 export type ProductInput = {
   name: string;
   category: ProductCategory;
+  collection?: CollectionSlug | null;
   description?: string;
   priceCents: number;
   sizes: string[];

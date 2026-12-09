@@ -31,6 +31,7 @@ publicRoutes.get("/products", async (c) => {
       name: products.name,
       slug: products.slug,
       category: products.category,
+      collection: products.collection,
       description: products.description,
       priceCents: products.priceCents,
       sizes: products.sizes,

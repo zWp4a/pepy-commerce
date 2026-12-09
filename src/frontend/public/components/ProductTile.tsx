@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { CATEGORY_LABELS, type Product } from "../../lib/types";
 import { formatPrice } from "../../lib/format";
 import { useCart } from "../../lib/cart-context";
 import { toggleFavorite, useFavorites } from "../../lib/favorites";
 import { buzz, flyToBag } from "../../lib/delight";
 import { imageSrcSet } from "../../../shared/image";
+import { collectionVars, getCollection } from "../../../shared/collections";
 
 const SIZES_ATTR = "(min-width: 1200px) 23vw, (min-width: 900px) 30vw, 48vw";
 
@@ -100,11 +101,13 @@ export function ProductTile({
 
   const hoverCapable = () => window.matchMedia("(hover: hover)").matches;
 
+  const collection = getCollection(product.collection);
+
   return (
     <article
       ref={root}
       className={`tile${entering ? " is-in" : " is-out"}${picking ? " is-picking" : ""}`}
-      style={{ transitionDelay: `${Math.min(index, 8) * 60}ms` }}
+      style={{ transitionDelay: `${Math.min(index, 8) * 60}ms`, ...collectionVars(collection) } as CSSProperties}
       onMouseEnter={() => images.length > 1 && hoverCapable() && goTo(1)}
       onMouseLeave={() => {
         if (images.length > 1 && hoverCapable()) goTo(0);
@@ -187,7 +190,8 @@ export function ProductTile({
       </div>
 
       <div className="tile__cap">
-        <h2 className="display tile__name">
+        {collection && <p className="tile__coll">{collection.name}</p>}
+        <h2 className={`display tile__name${collection ? " coll-name" : ""}`}>
           <button type="button" onClick={() => onOpen(product)}>
             {product.name}
           </button>

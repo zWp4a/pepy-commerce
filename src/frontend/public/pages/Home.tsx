@@ -19,12 +19,24 @@ type Overlay = "menu" | "cart" | "sizes" | "help" | null;
 
 const BASE_TITLE = "Pepy — Lencería";
 
-/** Tres piezas de otras líneas, para armar el conjunto alrededor de la que se mira. */
+/**
+ * Tres piezas para armar el conjunto alrededor de la que se mira: primero
+ * las de su misma colección que sean otra prenda, después otras prendas de
+ * cualquier colección, y al final lo que quede.
+ */
 function pairsFor(product: Product | null, products: Product[]): Product[] {
   if (!product) return [];
-  const others = products.filter((p) => p.id !== product.id);
-  const otherLines = others.filter((p) => p.category !== product.category);
-  return [...otherLines, ...others.filter((p) => p.category === product.category)].slice(0, 3);
+  const rank = (p: Product) => {
+    const sameColl = product.collection !== null && p.collection === product.collection;
+    const otherKind = p.category !== product.category;
+    return sameColl && otherKind ? 0 : otherKind ? 1 : sameColl ? 2 : 3;
+  };
+  return products
+    .filter((p) => p.id !== product.id)
+    .map((p, i) => ({ p, r: rank(p), i }))
+    .sort((a, b) => a.r - b.r || a.i - b.i)
+    .slice(0, 3)
+    .map(({ p }) => p);
 }
 
 function Store() {

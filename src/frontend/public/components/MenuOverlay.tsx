@@ -1,10 +1,11 @@
 import { FullScreen, CloseButton } from "./Overlay";
+import type { CSSProperties } from "react";
 import { CATEGORY_LABELS, type ProductCategory } from "../../lib/types";
 import { whatsappLink } from "../../lib/whatsapp";
+import { COLLECTIONS, collectionVars } from "../../../shared/collections";
+import type { Tab } from "./Catalog";
 
-type Tab = "todo" | ProductCategory;
-
-const TABS: Tab[] = ["todo", "conjuntos", "bodies", "corpinos", "pijamas", "accesorios", "regalos"];
+const CATEGORIES = Object.keys(CATEGORY_LABELS) as ProductCategory[];
 
 export function MenuOverlay({
   open,
@@ -24,12 +25,32 @@ export function MenuOverlay({
       <CloseButton onClick={onClose} label="Cerrar menú" className="menu__close" />
 
       <div className="menu__side">
-        <p className="label">Las líneas</p>
+        <p className="label">Las colecciones</p>
 
-        <nav className="menu__list">
-          {TABS.map((t) => (
-            <button key={t} type="button" onClick={() => onPickTab(t)}>
-              {t === "todo" ? "Todo el catálogo" : CATEGORY_LABELS[t]}
+        <nav className="menu__list" aria-label="Colecciones">
+          {COLLECTIONS.map((c) => (
+            <button
+              key={c.slug}
+              type="button"
+              className="coll-name"
+              style={collectionVars(c) as CSSProperties}
+              onClick={() => onPickTab(c.slug)}
+            >
+              {c.name}
+            </button>
+          ))}
+          <button type="button" onClick={() => onPickTab("todo")}>
+            Todo el catálogo
+          </button>
+        </nav>
+
+        <p className="label" style={{ marginTop: "28px" }}>
+          Por prenda
+        </p>
+        <nav className="menu__kinds" aria-label="Por prenda">
+          {CATEGORIES.map((c) => (
+            <button key={c} type="button" onClick={() => onPickTab(c)}>
+              {CATEGORY_LABELS[c]}
             </button>
           ))}
         </nav>
