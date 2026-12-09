@@ -8,6 +8,9 @@ export type CartItem = {
   size: string;
   unitPriceCents: number;
   quantity: number;
+  /** Foto y colección, para mostrar el pedido. Opcionales: los pedidos guardados antes no las tienen. */
+  image?: string;
+  collection?: string | null;
 };
 
 type CartContextValue = {
@@ -73,7 +76,16 @@ export function CartProvider({ children }: { children: ReactNode }) {
       }
       return [
         ...prev,
-        { key, productId: product.id, name: product.name, size, unitPriceCents: product.priceCents, quantity },
+        {
+          key,
+          productId: product.id,
+          name: product.name,
+          size,
+          unitPriceCents: product.priceCents,
+          quantity,
+          image: product.images[0]?.url,
+          collection: product.collection,
+        },
       ];
     });
   }, []);
@@ -96,11 +108,27 @@ export function CartProvider({ children }: { children: ReactNode }) {
       const next = prev.flatMap((item) => {
         const product = byId.get(item.productId);
         if (!product || !product.sizes.includes(item.size)) return [];
-        return [{ ...item, name: product.name, unitPriceCents: product.priceCents }];
+        return [
+          {
+            ...item,
+            name: product.name,
+            unitPriceCents: product.priceCents,
+            image: product.images[0]?.url,
+            collection: product.collection,
+          },
+        ];
       });
       const same =
         next.length === prev.length &&
-        next.every((n, i) => n.unitPriceCents === prev[i]?.unitPriceCents && n.name === prev[i]?.name);
+        next.every((n, i) => {
+          const o = prev[i];
+          return (
+            n.unitPriceCents === o?.unitPriceCents &&
+            n.name === o.name &&
+            n.image === o.image &&
+            n.collection === o.collection
+          );
+        });
       return same ? prev : next;
     });
   }, []);
