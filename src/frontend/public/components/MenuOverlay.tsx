@@ -54,7 +54,7 @@ export function MenuOverlay({
       </div>
 
       <div className="menu__media">
-        <img src="/img/hero-slide-2.jpg" alt="" />
+        <img src="/img/hero-slide-2.webp" alt="" />
       </div>
     </FullScreen>
   );
