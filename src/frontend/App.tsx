@@ -13,6 +13,7 @@ export default function App() {
   return (
     <Routes>
       <Route path="/" element={<Home />} />
+      <Route path="/producto/:slug" element={<Home />} />
       <Route
         path="/admin/*"
         element={

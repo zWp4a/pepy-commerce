@@ -46,9 +46,15 @@ npx wrangler d1 migrations apply pepy-db --remote
 npx wrangler d1 execute pepy-db --remote --file=./seed/seed-products.sql
 ```
 
-El segundo comando carga los 6 productos actuales del catálogo (con la foto genérica de
-placeholder). Podés saltearlo si preferís cargar los productos reales directamente desde
-el panel admin una vez publicado.
+El segundo comando carga los 6 productos actuales del catálogo (con fotos de muestra).
+Podés saltearlo si preferís cargar los productos reales directamente desde el panel admin
+una vez publicado.
+
+**Si la base ya existía** (el staging de agosto), el primer comando alcanza: corre solo
+las migraciones nuevas. La `0001_fotos_webp` pasa las fotos de muestra a WebP y le da a
+Body Alma y a Gift Card su propia foto en vez del collage. No toca productos ni fotos
+subidas desde el panel. Si se publica el código antes de correrla, las fotos se siguen
+viendo igual (el código resuelve la clave vieja), salvo esos dos productos.
 
 ## 4. Crear el bucket de imágenes (R2)
 

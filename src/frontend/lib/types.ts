@@ -9,6 +9,8 @@ export type Product = {
   priceCents: number;
   sizes: string[];
   images: { url: string; alt: string | null }[];
+  /** Dado de alta hace menos de 30 días. Lo calcula el servidor. */
+  isNew?: boolean;
 };
 
 export const CATEGORY_LABELS: Record<ProductCategory, string> = {

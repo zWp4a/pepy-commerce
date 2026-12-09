@@ -8,7 +8,12 @@
   "assets": {
     "directory": "./dist/client",
     "not_found_handling": "single-page-application",
-    "binding": "ASSETS"
+    "binding": "ASSETS",
+    // Rutas que pasan por el worker antes que por los archivos. Con la lista
+    // definida, lo que no figura acá cae en la SPA aunque no sea una
+    // navegación, así que /api/* tiene que estar. /producto/* lleva la vista
+    // previa de cada ficha al compartirla (src/worker/routes/product-page.ts).
+    "run_worker_first": ["/api/*", "/producto/*"]
   },
   // Non-secret config. RESEND_API_KEY is a secret: set it locally in .dev.vars
   // and in production via `wrangler secret put RESEND_API_KEY` (see docs/DEPLOY.md).

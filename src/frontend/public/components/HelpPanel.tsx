@@ -1,3 +1,5 @@
+import { useCart } from "../../lib/cart-context";
+import { formatPrice } from "../../lib/format";
 import { useState } from "react";
 import { SidePanel, CloseButton } from "./Overlay";
 import { whatsappLink } from "../../lib/whatsapp";
@@ -76,9 +78,26 @@ export function HelpPanel({ open, onClose }: { open: boolean; onClose: () => voi
   );
 }
 
-export function HelpButton({ onClick }: { onClick: () => void }) {
+/**
+ * La pastilla fija de abajo. Vacía, abre la ayuda; con algo en el pedido,
+ * pasa a mostrarlo: cuántas piezas, cuánto suma, y un toque para cerrarlo.
+ * Es el atajo a terminar la compra que siempre está a la vista.
+ */
+export function FloatingBar({ onHelp, onCart }: { onHelp: () => void; onCart: () => void }) {
+  const { count, totalCents } = useCart();
+
+  if (count > 0) {
+    return (
+      <button type="button" className="help help--cart" onClick={onCart} key="cart">
+        <span>Ver pedido</span>
+        <span className="help__n num">{count}</span>
+        <span className="num">{formatPrice(totalCents)}</span>
+      </button>
+    );
+  }
+
   return (
-    <button type="button" className="help" onClick={onClick}>
+    <button type="button" className="help" onClick={onHelp} key="help">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
         <circle cx="12" cy="12" r="9" />
         <path d="M9.6 9.3a2.5 2.5 0 1 1 3.3 2.4c-.6.2-.9.8-.9 1.4v.4" strokeLinecap="round" />

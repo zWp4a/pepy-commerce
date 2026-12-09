@@ -1,24 +1,36 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useParams } from "react-router-dom";
 import { fetchProducts } from "../../lib/api-client";
-import type { Product, ProductCategory } from "../../lib/types";
-import { CartProvider } from "../../lib/cart-context";
+import type { Product } from "../../lib/types";
+import { CartProvider, useCart } from "../../lib/cart-context";
 import { SmoothScrollProvider, smoothScrollTo } from "../../lib/SmoothScrollProvider";
 import { Header } from "../components/Header";
-import { Band } from "../components/Band";
-import { Catalog } from "../components/Catalog";
+import { Catalog, type Tab } from "../components/Catalog";
 import { ProductSheet } from "../components/ProductSheet";
 import { ServicesStrip } from "../components/ServicesStrip";
 import { Footer } from "../components/Footer";
 import { MenuOverlay } from "../components/MenuOverlay";
 import { OrderPanel } from "../components/OrderPanel";
 import { SizeGuideModal } from "../components/SizeGuideModal";
-import { HelpPanel, HelpButton } from "../components/HelpPanel";
+import { HelpPanel, FloatingBar } from "../components/HelpPanel";
 import { Toast } from "../components/Toast";
 
 type Overlay = "menu" | "cart" | "sizes" | "help" | null;
-type Tab = "todo" | ProductCategory;
 
-export default function Home() {
+const BASE_TITLE = "Pepy — Lencería";
+
+/** Tres piezas de otras líneas, para armar el conjunto alrededor de la que se mira. */
+function pairsFor(product: Product | null, products: Product[]): Product[] {
+  if (!product) return [];
+  const others = products.filter((p) => p.id !== product.id);
+  const otherLines = others.filter((p) => p.category !== product.category);
+  return [...otherLines, ...others.filter((p) => p.category === product.category)].slice(0, 3);
+}
+
+function Store() {
+  const { slug } = useParams();
+  const { reconcile } = useCart();
+
   const [products, setProducts] = useState<Product[]>([]);
   const [status, setStatus] = useState<"loading" | "ok" | "error">("loading");
 
@@ -36,19 +48,46 @@ export default function Home() {
       .then((data) => {
         setProducts(data);
         setStatus("ok");
+        reconcile(data);
+        // Un link a /producto/:slug abre la ficha sobre el catálogo.
+        if (slug) setSheetProduct(data.find((p) => p.slug === slug) ?? null);
       })
       .catch(() => setStatus("error"));
+    // Solo al entrar: el slug después lo escribe la propia ficha.
   }, []);
+
+  // La dirección acompaña a la ficha abierta, así se puede copiar y compartir
+  // desde la barra del navegador. Se reemplaza en vez de apilar: el botón
+  // "atrás" sale de la tienda, no recorre cada ficha que se miró.
+  useEffect(() => {
+    if (status !== "ok") return;
+    const path = sheetProduct ? `/producto/${sheetProduct.slug}` : "/";
+    if (window.location.pathname !== path) window.history.replaceState(null, "", path);
+    document.title = sheetProduct ? `${sheetProduct.name} · Pepy` : BASE_TITLE;
+  }, [sheetProduct, status]);
 
   useEffect(() => () => window.clearTimeout(toastTimer.current), []);
 
-  const showToast = useCallback((message: string) => {
+  const showToast = useCallback((message: string, ms = 2400) => {
     setToast(message);
     window.clearTimeout(toastTimer.current);
-    toastTimer.current = window.setTimeout(() => setToast(null), 2200);
+    toastTimer.current = window.setTimeout(() => setToast(null), ms);
   }, []);
 
   const close = useCallback(() => setOverlay(null), []);
+
+  const openCart = useCallback(() => {
+    setToast(null);
+    setOverlay("cart");
+  }, []);
+
+  const onAdded = useCallback(
+    (product: Product, size: string) => {
+      const label = size === "Único" ? product.name : `${product.name} · ${size}`;
+      showToast(`Agregado: ${label}`);
+    },
+    [showToast],
+  );
 
   const scrollToCatalog = useCallback(() => {
     const target = document.getElementById("catalogo");
@@ -64,79 +103,92 @@ export default function Home() {
     [scrollToCatalog],
   );
 
+  const pairs = useMemo(() => pairsFor(sheetProduct, products), [sheetProduct, products]);
+
+  return (
+    <SmoothScrollProvider>
+      <div className="pepy">
+        <Header
+          query={query}
+          onQueryChange={setQuery}
+          onSearchSubmit={scrollToCatalog}
+          onMenuClick={() => setOverlay("menu")}
+          onCartClick={openCart}
+        />
+
+        <main className="store">
+          <h1 className="sr">Pepy · Lencería con envíos a todo Uruguay</h1>
+          {status === "loading" && (
+            <div className="pepy-wrap" id="catalogo">
+              <div className="grid grid--ghost" aria-label="Cargando el catálogo">
+                {Array.from({ length: 6 }, (_, i) => (
+                  <div key={i} className="ghost" />
+                ))}
+              </div>
+            </div>
+          )}
+
+          {status === "error" && (
+            <div className="pepy-wrap" id="catalogo">
+              <p className="prose" style={{ textAlign: "center", paddingBlock: "90px" }}>
+                No pudimos cargar el catálogo. Probá de nuevo en unos minutos.
+              </p>
+            </div>
+          )}
+
+          {status === "ok" && (
+            <Catalog
+              products={products}
+              query={query}
+              tab={tab}
+              onTabChange={setTab}
+              onOpenProduct={setSheetProduct}
+              onAdded={onAdded}
+            />
+          )}
+
+          <ServicesStrip />
+        </main>
+
+        <Footer onOpenSizes={() => setOverlay("sizes")} onOpenHelp={() => setOverlay("help")} />
+
+        <FloatingBar onHelp={() => setOverlay("help")} onCart={openCart} />
+
+        <MenuOverlay
+          open={overlay === "menu"}
+          onClose={close}
+          onPickTab={pickTab}
+          onOpenSizes={() => setOverlay("sizes")}
+          onOpenHelp={() => setOverlay("help")}
+        />
+
+        <ProductSheet
+          product={sheetProduct}
+          related={pairs}
+          onClose={() => setSheetProduct(null)}
+          onAdded={onAdded}
+          onSwap={setSheetProduct}
+          onShared={showToast}
+          onOpenSizes={() => {
+            setSheetProduct(null);
+            setOverlay("sizes");
+          }}
+        />
+
+        <OrderPanel open={overlay === "cart"} onClose={close} />
+        <SizeGuideModal open={overlay === "sizes"} onClose={close} />
+        <HelpPanel open={overlay === "help"} onClose={close} />
+
+        <Toast message={toast} />
+      </div>
+    </SmoothScrollProvider>
+  );
+}
+
+export default function Home() {
   return (
     <CartProvider>
-      <SmoothScrollProvider>
-        <div className="pepy">
-          <Header
-            query={query}
-            onQueryChange={setQuery}
-            onSearchSubmit={scrollToCatalog}
-            onMenuClick={() => setOverlay("menu")}
-            onCartClick={() => setOverlay("cart")}
-          />
-
-          <main>
-            <Band />
-
-            {status === "loading" && (
-              <div className="pepy-wrap" id="catalogo">
-                <p className="prose" style={{ textAlign: "center", paddingBlock: "90px" }}>
-                  Cargando el catálogo…
-                </p>
-              </div>
-            )}
-
-            {status === "error" && (
-              <div className="pepy-wrap" id="catalogo">
-                <p className="prose" style={{ textAlign: "center", paddingBlock: "90px" }}>
-                  No pudimos cargar el catálogo. Probá de nuevo en unos minutos.
-                </p>
-              </div>
-            )}
-
-            {status === "ok" && (
-              <Catalog
-                products={products}
-                query={query}
-                tab={tab}
-                onTabChange={setTab}
-                onOpenProduct={setSheetProduct}
-              />
-            )}
-
-            <ServicesStrip />
-          </main>
-
-          <Footer onOpenSizes={() => setOverlay("sizes")} onOpenHelp={() => setOverlay("help")} />
-
-          <HelpButton onClick={() => setOverlay("help")} />
-
-          <MenuOverlay
-            open={overlay === "menu"}
-            onClose={close}
-            onPickTab={pickTab}
-            onOpenSizes={() => setOverlay("sizes")}
-            onOpenHelp={() => setOverlay("help")}
-          />
-
-          <ProductSheet
-            product={sheetProduct}
-            onClose={() => setSheetProduct(null)}
-            onAdded={showToast}
-            onOpenSizes={() => {
-              setSheetProduct(null);
-              setOverlay("sizes");
-            }}
-          />
-
-          <OrderPanel open={overlay === "cart"} onClose={close} />
-          <SizeGuideModal open={overlay === "sizes"} onClose={close} />
-          <HelpPanel open={overlay === "help"} onClose={close} />
-
-          <Toast message={toast} />
-        </div>
-      </SmoothScrollProvider>
+      <Store />
     </CartProvider>
   );
 }

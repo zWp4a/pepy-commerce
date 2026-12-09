@@ -40,21 +40,13 @@ export function Header({
   const [pop, setPop] = useState(false);
   const previousCount = useRef(count);
 
-  // El fondo del header aparece recién al dejar atrás la banda de campaña,
-  // así que el umbral es su altura real, no un valor fijo.
+  // Sin portada a sangre, el header es crema desde el principio; la línea de
+  // abajo aparece apenas la grilla empieza a pasar por debajo.
   useEffect(() => {
-    const onScroll = () => {
-      const band = document.querySelector<HTMLElement>(".band");
-      const trigger = band ? band.offsetHeight - 64 : 40;
-      setSolid(window.scrollY > trigger);
-    };
+    const onScroll = () => setSolid(window.scrollY > 4);
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll);
-    return () => {
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
-    };
+    return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
   useEffect(() => {
@@ -120,7 +112,7 @@ export function Header({
             <WhatsappIcon />
           </a>
 
-          <button type="button" className="ico" onClick={onCartClick} aria-label="Ver mi pedido">
+          <button type="button" className="ico" onClick={onCartClick} aria-label="Ver mi pedido" data-bag>
             <BagIcon />
             {count > 0 && <span className={`count${pop ? " pop" : ""}`}>{count}</span>}
           </button>

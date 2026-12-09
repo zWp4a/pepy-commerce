@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { eq, inArray } from "drizzle-orm";
+import { asc, eq, inArray, sql } from "drizzle-orm";
 import { createDb } from "../db/client";
 import { products, productImages, orders, orderItems, orderStatusHistory } from "../db/schema";
 import { createOrderSchema } from "../../shared/order";
@@ -9,6 +9,18 @@ import { NotificationService } from "../services/notifications/notification-serv
 import { EmailNotificationChannel } from "../services/notifications/email-channel";
 
 export const publicRoutes = new Hono<{ Bindings: Env }>();
+
+const NEW_FOR_MS = 30 * 24 * 60 * 60 * 1000;
+
+/**
+ * "Nuevo" sale de la fecha de alta, no de la posición en la lista: una
+ * etiqueta que no dice la verdad se nota, y le resta a las que sí.
+ * `created_at` lo escribe SQLite (`current_timestamp`), en UTC y sin zona.
+ */
+function isRecent(createdAt: string, now: number): boolean {
+  const t = Date.parse(`${createdAt.replace(" ", "T")}Z`);
+  return Number.isFinite(t) && now - t < NEW_FOR_MS;
+}
 
 publicRoutes.get("/products", async (c) => {
   const db = createDb(c.env.DB);
@@ -22,12 +34,16 @@ publicRoutes.get("/products", async (c) => {
       description: products.description,
       priceCents: products.priceCents,
       sizes: products.sizes,
+      createdAt: products.createdAt,
       imageR2Key: productImages.r2Key,
       imageAlt: productImages.alt,
     })
     .from(products)
     .leftJoin(productImages, eq(productImages.productId, products.id))
-    .where(eq(products.active, true));
+    .where(eq(products.active, true))
+    // El orden de carga es el del catálogo; sin ORDER BY, SQLite no lo
+    // garantiza y la galería podía empezar por la segunda foto.
+    .orderBy(sql`${products}.rowid`, asc(productImages.sortOrder));
 
   const byProduct = new Map<string, (typeof rows)[number] & { images: { url: string; alt: string | null }[] }>();
   for (const row of rows) {
@@ -41,7 +57,11 @@ publicRoutes.get("/products", async (c) => {
     }
   }
 
-  const result = Array.from(byProduct.values()).map(({ imageR2Key, imageAlt, ...rest }) => rest);
+  const now = Date.now();
+  const result = Array.from(byProduct.values()).map(({ imageR2Key, imageAlt, createdAt, ...rest }) => ({
+    ...rest,
+    isNew: isRecent(createdAt, now),
+  }));
 
   return c.json({ products: result });
 });
