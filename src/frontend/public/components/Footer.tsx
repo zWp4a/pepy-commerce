@@ -84,7 +84,7 @@ export function Footer({ onOpenSizes, onOpenHelp }: { onOpenSizes: () => void; o
               <li>
                 <span
                   style={{
-                    fontFamily: "var(--mono)",
+                    fontFamily: "var(--sans)",
                     fontSize: "10px",
                     letterSpacing: "0.2em",
                     textTransform: "uppercase",

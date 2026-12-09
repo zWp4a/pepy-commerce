@@ -21,7 +21,7 @@ function Campaign({ entering }: { entering: boolean }) {
     <aside className={`tile tile--campaign${entering ? " is-in" : " is-out"}`} aria-label="Campaña">
       <img src="/img/hero-pepy.webp" alt="Campaña de Pepy" fetchPriority="high" />
       <div className="campaign__copy">
-        <p className="display campaign__title">Sentite muy vos</p>
+        <p className="script campaign__title">Sentite muy vos</p>
         <p className="label campaign__sub">Envíos a todo Uruguay · Pagás al recibir</p>
       </div>
     </aside>

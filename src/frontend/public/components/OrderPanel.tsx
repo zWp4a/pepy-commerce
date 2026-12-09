@@ -59,12 +59,12 @@ export function OrderPanel({ open, onClose }: { open: boolean; onClose: () => vo
 
       {status === "success" ? (
         <div style={{ marginTop: "64px", textAlign: "center" }}>
-          <p style={{ fontFamily: "var(--mono)", fontSize: "22px", margin: 0 }}>✓</p>
+          <p style={{ fontFamily: "var(--sans)", fontSize: "22px", margin: 0 }}>✓</p>
           <p className="label" style={{ marginTop: "18px" }}>
             Pedido recibido
           </p>
           <p className="prose" style={{ margin: "14px auto 0" }}>
-            Referencia <span className="num" style={{ fontFamily: "var(--mono)" }}>#{orderId?.slice(0, 8)}</span>. Pepy
+            Referencia <span className="num" style={{ fontFamily: "var(--sans)" }}>#{orderId?.slice(0, 8)}</span>. Pepy
             se va a poner en contacto por WhatsApp para coordinar el pago y la entrega.
           </p>
           <button type="button" className="btn" style={{ marginTop: "28px" }} onClick={handleClose}>
@@ -116,7 +116,7 @@ export function OrderPanel({ open, onClose }: { open: boolean; onClose: () => vo
                 }}
               >
                 <span className="label">Total</span>
-                <span className="num" style={{ fontFamily: "var(--mono)", fontSize: "15px" }}>
+                <span className="num" style={{ fontFamily: "var(--sans)", fontSize: "15px" }}>
                   {formatPrice(totalCents)}
                 </span>
               </div>
@@ -187,7 +187,7 @@ export function OrderPanel({ open, onClose }: { open: boolean; onClose: () => vo
                   className="prose"
                   style={{
                     textAlign: "center",
-                    fontFamily: "var(--mono)",
+                    fontFamily: "var(--sans)",
                     fontSize: "9.5px",
                     letterSpacing: "0.08em",
                     lineHeight: 1.9,

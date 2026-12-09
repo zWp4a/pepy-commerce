@@ -3,7 +3,7 @@
 /* El panel admin usa utilidades de Tailwind con estos tokens: se mantienen. */
 @theme {
   --font-sans: "Jost", ui-sans-serif, system-ui, sans-serif;
-  --font-serif: "Jost", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Cormorant Garamond", "Cormorant", Georgia, serif;
   --color-cream: #f8f5ef;
   --color-ink: #24244f;
   --color-pepy: #24244f;
@@ -13,12 +13,13 @@
 /* ============================================================
    SITIO PÚBLICO
 
-   DOS FAMILIAS, DOS ROLES.
-   Display — Jost (geométrica tipo Futura): SIEMPRE en mayúsculas con
-   tracking .25em. Títulos y nombres de producto, nada más.
-   Utilitaria — DM Mono 10-11px: menú, búsqueda, botones, labels,
-   precios. El texto corrido también va en Jost, en caja baja, para no
-   introducir una tercera familia.
+   TRES FAMILIAS, TRES ROLES.
+   Script — Parisienne: el logo y la frase de campaña. Nada más; usada en
+   más lugares deja de ser una firma y se vuelve ruido.
+   Serif — Cormorant Garamond en cursiva, caja baja: nombres de prenda,
+   títulos y el menú. Es la voz de la marca.
+   Sans — Jost: texto corrido, etiquetas, botones y precios. Las etiquetas
+   en mayúsculas con tracking abierto, chicas; el resto en caja baja.
 
    Paleta: los dos colores de marca. --linen es el crema medido del lino
    sobre el que están fotografiadas las prendas, para que la plancha de
@@ -36,8 +37,9 @@
   --on-navy: #f4f1ea;
   --on-navy-soft: rgba(244, 241, 234, 0.6);
 
-  --display: "Jost", "Futura", "Century Gothic", ui-sans-serif, system-ui, sans-serif;
-  --mono: "DM Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --script: "Parisienne", "Snell Roundhand", cursive;
+  --serif: "Cormorant Garamond", "Cormorant", "Garamond", Georgia, serif;
+  --sans: "Jost", "Futura", "Century Gothic", ui-sans-serif, system-ui, sans-serif;
 
   --gutter: 16px;
   --maxw: 1520px;
@@ -70,7 +72,7 @@ html {
 }
 
 body {
-  font-family: var(--display);
+  font-family: var(--sans);
   font-weight: 300;
   background-color: var(--cream);
   color: var(--navy);
@@ -107,16 +109,22 @@ body {
 /* El tracking abierto deja un hueco fantasma tras la última letra; el
    margen negativo lo compensa y vuelve a centrar el texto. */
 .display {
-  font-family: var(--display);
-  font-weight: 300;
-  text-transform: uppercase;
-  letter-spacing: 0.25em;
-  margin-right: -0.25em;
+  font-family: var(--serif);
+  font-style: italic;
+  font-weight: 500;
+  letter-spacing: 0.005em;
+  margin-block: 0;
+}
+
+.script {
+  font-family: var(--script);
+  font-weight: 400;
+  letter-spacing: 0;
   margin-block: 0;
 }
 
 .mono {
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-weight: 400;
   font-size: 11px;
   text-transform: uppercase;
@@ -125,18 +133,18 @@ body {
 }
 
 .label {
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-weight: 400;
-  font-size: 9.5px;
+  font-size: 10px;
   text-transform: uppercase;
-  letter-spacing: 0.24em;
-  margin-right: -0.24em;
+  letter-spacing: 0.22em;
+  margin-right: -0.22em;
   color: var(--soft);
   margin-block: 0;
 }
 
 .prose {
-  font-family: var(--display);
+  font-family: var(--sans);
   font-weight: 300;
   font-size: 14.5px;
   color: var(--soft);
@@ -149,7 +157,7 @@ body {
   align-items: center;
   justify-content: center;
   gap: 11px;
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-weight: 400;
   font-size: 11px;
   text-transform: uppercase;
@@ -189,7 +197,7 @@ body {
 
 .ulink {
   display: inline-block;
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-weight: 400;
   font-size: 10px;
   text-transform: uppercase;
@@ -291,13 +299,14 @@ body {
 }
 
 .wordmark {
-  font-family: var(--display);
+  font-family: var(--script);
   font-weight: 400;
-  font-size: clamp(1rem, 2.2vw, 1.25rem);
-  text-transform: uppercase;
-  letter-spacing: 0.42em;
-  margin-right: -0.42em;
+  font-size: clamp(2rem, 3.4vw, 2.5rem);
+  letter-spacing: 0;
   line-height: 1;
+  /* La P de Parisienne baja más que la línea de base: se sube un poco para
+     que el logo quede centrado con el menú y los íconos. */
+  translate: 0 -2px;
 }
 
 /* Búsqueda: sólo una línea de 1px abajo. */
@@ -321,7 +330,7 @@ body {
   border: 0;
   background: transparent;
   color: inherit;
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-weight: 400;
   font-size: 11px;
   text-transform: uppercase;
@@ -367,7 +376,7 @@ body {
   padding: 0 4px;
   background: var(--navy);
   color: var(--cream);
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-size: 9px;
   display: grid;
   place-items: center;
@@ -412,7 +421,7 @@ body {
 
 .filters button {
   flex: 0 0 auto;
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-weight: 400;
   font-size: 10px;
   text-transform: uppercase;
@@ -534,8 +543,9 @@ body {
 }
 
 .campaign__title {
-  font-size: clamp(1.05rem, 2.6vw, 2.2rem);
-  line-height: 1.3;
+  font-size: clamp(2.3rem, 5.2vw, 4.4rem);
+  line-height: 1.05;
+  color: var(--navy);
 }
 
 .campaign__sub {
@@ -584,7 +594,9 @@ body {
   flex: 0 0 100%;
   display: grid;
   place-items: center;
-  font-size: 0.9rem;
+  font-family: var(--script);
+  font-style: normal;
+  font-size: 2.4rem;
   color: var(--faint);
 }
 
@@ -595,7 +607,7 @@ body {
   z-index: 2;
   padding: 5px 9px 4px;
   background: var(--cream);
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-size: 8.5px;
   text-transform: uppercase;
   letter-spacing: 0.22em;
@@ -654,7 +666,7 @@ body {
 .tile__add {
   right: 8px;
   bottom: 8px;
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-size: 20px;
   font-weight: 300;
   line-height: 1;
@@ -747,7 +759,7 @@ body {
   min-width: 32px;
   min-height: 34px;
   padding: 0 5px;
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-size: 10px;
   letter-spacing: 0.06em;
   color: var(--navy);
@@ -772,8 +784,8 @@ body {
 }
 
 .tile__name {
-  font-size: clamp(0.7rem, 1vw, 0.8rem);
-  line-height: 1.5;
+  font-size: clamp(1.15rem, 1.5vw, 1.35rem);
+  line-height: 1.2;
 }
 
 .tile__name button {
@@ -788,8 +800,10 @@ body {
 }
 
 .tile__price {
-  font-family: var(--mono);
-  font-size: 11px;
+  font-family: var(--sans);
+  font-size: 12.5px;
+  letter-spacing: 0.04em;
+  color: var(--soft);
   font-variant-numeric: tabular-nums;
   margin: 0;
 }
@@ -848,7 +862,7 @@ body {
 
 .services strong {
   display: block;
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-weight: 400;
   font-size: 9.5px;
   text-transform: uppercase;
@@ -858,7 +872,7 @@ body {
 
 .services span {
   display: block;
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-size: 10px;
   color: var(--soft);
   margin-top: 7px;
@@ -890,7 +904,7 @@ body {
 }
 
 .footer h4 {
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-weight: 400;
   font-size: 9.5px;
   text-transform: uppercase;
@@ -915,7 +929,7 @@ body {
 }
 
 .footer p {
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-size: 10px;
   line-height: 1.95;
   color: var(--on-navy-soft);
@@ -933,7 +947,7 @@ body {
   background: transparent;
   border: 0;
   color: var(--on-navy);
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-size: 10px;
   text-transform: uppercase;
   letter-spacing: 0.12em;
@@ -949,7 +963,7 @@ body {
 }
 
 .nl button {
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-size: 10px;
   text-transform: uppercase;
   letter-spacing: 0.2em;
@@ -969,7 +983,7 @@ body {
   margin-top: clamp(36px, 5vw, 62px);
   padding-top: 20px;
   border-top: 1px solid rgba(244, 241, 234, 0.16);
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-size: 9px;
   letter-spacing: 0.12em;
   color: rgba(244, 241, 234, 0.5);
@@ -1036,12 +1050,11 @@ body {
   background: none;
   color: inherit;
   cursor: pointer;
-  font-family: var(--display);
-  font-weight: 300;
-  text-transform: uppercase;
-  letter-spacing: 0.25em;
-  margin-right: -0.25em;
-  font-size: clamp(1rem, 2.1vw, 1.45rem);
+  font-family: var(--serif);
+  font-style: italic;
+  font-weight: 500;
+  font-size: clamp(1.6rem, 3.2vw, 2.3rem);
+  line-height: 1.2;
   transition: padding-left 0.5s var(--ease);
 }
 
@@ -1139,13 +1152,14 @@ body {
 }
 
 .sheet__name {
-  font-size: clamp(1rem, 1.7vw, 1.3rem);
+  font-size: clamp(1.8rem, 2.8vw, 2.4rem);
   line-height: 1.45;
 }
 
 .sheet__price {
-  font-family: var(--mono);
-  font-size: 15px;
+  font-family: var(--sans);
+  font-size: 17px;
+  letter-spacing: 0.03em;
   font-variant-numeric: tabular-nums;
   margin: 0;
 }
@@ -1164,7 +1178,7 @@ body {
 }
 
 .sizes button {
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-size: 10px;
   letter-spacing: 0.08em;
   min-width: 48px;
@@ -1234,7 +1248,7 @@ body {
 }
 
 .row__meta {
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-size: 10px;
   color: var(--soft);
   margin: 5px 0 0;
@@ -1252,7 +1266,7 @@ body {
   border: 1px solid var(--line);
   background: none;
   color: inherit;
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-size: 12px;
   cursor: pointer;
   transition: border-color 0.3s var(--ease);
@@ -1265,7 +1279,7 @@ body {
 .stepper span {
   width: 26px;
   text-align: center;
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-size: 11.5px;
   font-variant-numeric: tabular-nums;
 }
@@ -1276,7 +1290,7 @@ body {
 }
 
 .field label {
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-size: 9.5px;
   text-transform: uppercase;
   letter-spacing: 0.2em;
@@ -1288,7 +1302,7 @@ body {
   border: 1px solid var(--line);
   background: transparent;
   padding: 12px 13px;
-  font-family: var(--display);
+  font-family: var(--sans);
   font-weight: 300;
   font-size: 15px;
   color: var(--navy);
@@ -1336,7 +1350,7 @@ body {
 
 .pepy th {
   text-align: left;
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-weight: 400;
   font-size: 9.5px;
   text-transform: uppercase;
@@ -1347,7 +1361,7 @@ body {
 }
 
 .pepy td {
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-size: 11.5px;
   padding-block: 10px;
   border-bottom: 1px solid var(--line);
@@ -1369,10 +1383,12 @@ body {
   justify-content: space-between;
   gap: 18px;
   text-align: left;
-  padding-block: 17px;
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.16em;
+  padding-block: 15px;
+  font-family: var(--serif);
+  font-style: italic;
+  font-weight: 500;
+  font-size: 19px;
+  line-height: 1.3;
   background: none;
   border: 0;
   color: inherit;
@@ -1380,7 +1396,7 @@ body {
 }
 
 .faq__sign {
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-size: 13px;
   color: var(--soft);
   transition: transform 0.35s var(--ease);
@@ -1427,7 +1443,7 @@ body {
   background: rgba(248, 245, 239, 0.72);
   -webkit-backdrop-filter: blur(14px);
   backdrop-filter: blur(14px);
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-size: 10px;
   text-transform: uppercase;
   letter-spacing: 0.2em;
@@ -1465,7 +1481,7 @@ body {
   background: var(--navy);
   color: var(--cream);
   padding: 13px 24px;
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-size: 9.5px;
   text-transform: uppercase;
   letter-spacing: 0.2em;
@@ -1702,14 +1718,15 @@ body {
 }
 
 .pair__name {
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.16em;
-  line-height: 1.4;
+  font-family: var(--serif);
+  font-style: italic;
+  font-weight: 500;
+  font-size: 15px;
+  line-height: 1.2;
 }
 
 .pair__price {
-  font-family: var(--mono);
+  font-family: var(--sans);
   font-size: 10px;
   color: var(--soft);
 }
