@@ -1,0 +1,15 @@
+# Encabezados de seguridad para los archivos estáticos (tienda y panel).
+# Lo que pasa por el worker (/api/*, /producto/*) los recibe de
+# src/worker/middleware/security-headers.ts. Si se cambia uno, cambiar el otro.
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
+  Strict-Transport-Security: max-age=31536000
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
+  Cross-Origin-Opener-Policy: same-origin
+
+/admin/*
+  Cache-Control: no-store
+  X-Robots-Tag: noindex, nofollow

@@ -47,6 +47,7 @@ adminOrdersRoutes.get("/", async (c) => {
       customerName: orders.customerName,
       customerPhone: orders.customerPhone,
       totalCents: orders.totalCents,
+      reference: orders.reference,
       createdAt: orders.createdAt,
     })
     .from(orders)
@@ -56,7 +57,7 @@ adminOrdersRoutes.get("/", async (c) => {
         payment ? eq(orders.paymentStatus, payment) : undefined,
         customerId ? eq(orders.customerId, customerId) : undefined,
         term
-          ? or(like(orders.customerName, term), like(orders.customerPhone, term), like(orders.id, `${q}%`))
+          ? or(like(orders.customerName, term), like(orders.customerPhone, term), like(orders.reference, term), like(orders.id, `${q}%`))
           : undefined,
       ),
     )
@@ -111,6 +112,8 @@ const manualOrderSchema = z.object({
     .regex(/^[0-9+\s().-]+$/, "Teléfono inválido"),
   source: z.enum(ORDER_SOURCES),
   note: z.string().trim().max(500).optional().or(z.literal("")),
+  /** Número de la factura o ticket, si se hizo. */
+  reference: z.string().trim().max(60).optional().or(z.literal("")),
   confirm: z.boolean().default(true),
   items: z
     .array(
@@ -157,6 +160,11 @@ adminOrdersRoutes.post("/", async (c) => {
   }
 
   const totalCents = lines.reduce((s, l) => s + l.subtotalCents, 0);
+  const reference = input.reference || null;
+  if (reference) {
+    const [taken] = await db.select({ id: orders.id }).from(orders).where(eq(orders.reference, reference)).limit(1);
+    if (taken) return c.json({ error: `Ya hay una venta con el número ${reference}` }, 409);
+  }
   const customerId = await upsertCustomer(db, { name: input.customerName, phone: input.customerPhone });
   const orderId = crypto.randomUUID();
   const status: OrderStatus = input.confirm ? "confirmada" : "pendiente";
@@ -171,6 +179,7 @@ adminOrdersRoutes.post("/", async (c) => {
       customerPhone: input.customerPhone,
       customerNote: input.note || null,
       totalCents,
+      reference,
     }),
     ...lines.map((l) => db.insert(orderItems).values({ ...l, orderId })),
     db.insert(orderStatusHistory).values({

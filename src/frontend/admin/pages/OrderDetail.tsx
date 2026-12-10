@@ -16,6 +16,7 @@ import {
   fmtDateTime,
   inputClass,
   parseMoney,
+  orderLabel,
   shortId,
   useLoad,
   waLink,
@@ -257,7 +258,7 @@ export default function OrderDetail() {
       <div className="mt-3 mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="font-serif text-3xl text-ink italic">
-            Venta <span className="not-italic tabular-nums">{shortId(order.id)}</span>
+            Venta <span className="not-italic tabular-nums">{orderLabel(order)}</span>
           </h1>
           <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-slate-500">
             {fmtDateTime(order.createdAt)} · {ORDER_SOURCE_LABELS[order.source] ?? order.source}

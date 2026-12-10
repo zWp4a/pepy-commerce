@@ -17,6 +17,7 @@ export default function OrderNew() {
   const [phone, setPhone] = useState("");
   const [source, setSource] = useState<OrderSource>("whatsapp");
   const [note, setNote] = useState("");
+  const [reference, setReference] = useState("");
   const [confirm, setConfirm] = useState(true);
   const [lines, setLines] = useState<Line[]>([]);
   const [busy, setBusy] = useState(false);
@@ -45,6 +46,7 @@ export default function OrderNew() {
         customerPhone: phone,
         source,
         note,
+        reference,
         confirm,
         items: lines.map((l) => {
           const listPrice = byId.get(l.productId)?.priceCents;
@@ -146,6 +148,9 @@ export default function OrderNew() {
                       </option>
                     ))}
                   </select>
+                </Field>
+                <Field label="Número de factura o ticket" hint="Opcional. Si ya la facturaste.">
+                  <input className={inputClass} value={reference} maxLength={60} onChange={(e) => setReference(e.target.value)} />
                 </Field>
                 <Field label="Nota">
                   <textarea className={inputClass} rows={2} value={note} onChange={(e) => setNote(e.target.value)} />

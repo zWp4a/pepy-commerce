@@ -6,7 +6,7 @@ import { resolveSession, SESSION_COOKIE } from "../services/auth/session";
 import type { AdminRole } from "../../shared/users";
 
 export type AdminVariables = {
-  admin: { adminUserId: string; adminEmail: string; adminName: string | null; role: AdminRole };
+  admin: { sessionId: string; adminUserId: string; adminEmail: string; adminName: string | null; role: AdminRole };
 };
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);

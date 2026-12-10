@@ -7,6 +7,8 @@ import { webhookEndpoints, webhookLog } from "../db/schema";
 import { WEBHOOK_EVENTS } from "../../shared/webhooks";
 import { integrationsStatus } from "../integrations/registry";
 import { newSecret, ping, recentLog } from "../integrations/webhooks";
+import { audit } from "../services/audit";
+import { clientIp } from "../middleware/rate-limit";
 
 type Ctx = { Bindings: Env; Variables: AdminVariables };
 export const adminIntegrationsRoutes = new Hono<Ctx>();
@@ -26,7 +28,24 @@ const urlSchema = z
   .trim()
   .url("URL inválida")
   .max(500)
-  .refine((u) => u.startsWith("https://"), "La URL tiene que empezar con https://");
+  .refine((u) => u.startsWith("https://"), "La URL tiene que empezar con https://")
+  .refine((u) => !isPrivateHost(new URL(u).hostname), "La URL tiene que ser una dirección pública");
+
+/** Los avisos solo salen a internet: nada de localhost ni redes internas. */
+function isPrivateHost(host: string): boolean {
+  const h = host.toLowerCase().replace(/^\[|\]$/g, "");
+  if (h === "localhost" || h.endsWith(".localhost") || h.endsWith(".local") || h.endsWith(".internal")) return true;
+  if (h.includes(":")) return h === "::1" || /^(fc|fd|fe80)/.test(h);
+  const m = h.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
+  if (!m) return false;
+  const [a, b] = [Number(m[1]), Number(m[2])];
+  return a === 10 || a === 127 || a === 0 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127);
+}
+
+function actor(c: { get: (k: "admin") => AdminVariables["admin"]; req: { raw: Request } }) {
+  const a = c.get("admin");
+  return { actorId: a.adminUserId, actorEmail: a.adminEmail, ip: clientIp(c.req.raw.headers) };
+}
 
 adminIntegrationsRoutes.post("/webhooks", async (c) => {
   const parsed = z
@@ -46,6 +65,7 @@ adminIntegrationsRoutes.post("/webhooks", async (c) => {
     events: parsed.data.events,
     secret: newSecret(),
   });
+  await audit(db, { ...actor(c), action: "webhook_creado", entity: "webhook", entityId: id, detail: parsed.data.url });
   return c.json({ id }, 201);
 });
 
@@ -68,12 +88,23 @@ adminIntegrationsRoutes.patch("/webhooks/:id", async (c) => {
     .where(eq(webhookEndpoints.id, c.req.param("id")))
     .returning({ id: webhookEndpoints.id });
   if (result.length === 0) return c.json({ error: "Webhook no encontrado" }, 404);
+  const changes = [
+    ...Object.keys(rest),
+    ...(rotateSecret ? ["clave regenerada"] : []),
+  ].join(", ");
+  await audit(db, { ...actor(c), action: "webhook_modificado", entity: "webhook", entityId: c.req.param("id"), detail: changes });
   return c.json({ ok: true });
 });
 
 adminIntegrationsRoutes.delete("/webhooks/:id", async (c) => {
   const db = createDb(c.env.DB);
-  await db.delete(webhookEndpoints).where(eq(webhookEndpoints.id, c.req.param("id")));
+  const removed = await db
+    .delete(webhookEndpoints)
+    .where(eq(webhookEndpoints.id, c.req.param("id")))
+    .returning({ url: webhookEndpoints.url });
+  if (removed[0]) {
+    await audit(db, { ...actor(c), action: "webhook_borrado", entity: "webhook", entityId: c.req.param("id"), detail: removed[0].url });
+  }
   return c.json({ ok: true });
 });
 

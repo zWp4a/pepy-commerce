@@ -45,6 +45,7 @@ adminCustomersRoutes.get("/:id", async (c) => {
       status: orders.status,
       paymentStatus: orders.paymentStatus,
       totalCents: orders.totalCents,
+      reference: orders.reference,
       createdAt: orders.createdAt,
       source: orders.source,
     })

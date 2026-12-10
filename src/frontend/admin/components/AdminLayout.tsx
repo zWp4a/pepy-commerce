@@ -16,6 +16,9 @@ const ICONS: Record<string, string> = {
   catalogo: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
   usuarios: "M9 11a3 3 0 100-6 3 3 0 000 6zM3 20c0-3 3-5 6-5s6 2 6 5M17 11a3 3 0 100-6M21 20c0-2-1-4-4-5",
   integraciones: "M8 7V3M16 7V3M6 7h12v4a6 6 0 01-12 0zM12 17v4",
+  datos: "M12 3v11M8 10l4 4 4-4M4 15v4h16v-4",
+  actividad: "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM12 8v4l2 2",
+  cuenta: "M7 11V8a5 5 0 0110 0v3M5 11h14v10H5zM12 15v2",
 };
 
 function Icon({ name }: { name: string }) {
@@ -39,6 +42,9 @@ const MAIN: NavItem[] = [
 const SETTINGS: NavItem[] = [
   { to: "/admin/users", label: "Usuarios", icon: "usuarios", adminOnly: true },
   { to: "/admin/integrations", label: "Integraciones", icon: "integraciones", adminOnly: true },
+  { to: "/admin/data", label: "Importar / Exportar", icon: "datos", adminOnly: true },
+  { to: "/admin/activity", label: "Actividad", icon: "actividad", adminOnly: true },
+  { to: "/admin/account", label: "Mi cuenta", icon: "cuenta" },
 ];
 
 export function AdminLayout({ children }: { children: ReactNode }) {
@@ -81,7 +87,9 @@ export function AdminLayout({ children }: { children: ReactNode }) {
           </>
         )}
         <div className="mt-auto border-t border-slate-100 px-3 pt-4 text-sm">
-          <p className="truncate font-medium text-slate-800">{admin?.name || admin?.email}</p>
+          <Link to="/admin/account" className="block truncate font-medium text-slate-800 hover:text-ink">
+            {admin?.name || admin?.email}
+          </Link>
           <p className="truncate text-xs text-slate-400">{admin?.email}</p>
           <div className="mt-3 flex items-center gap-3 text-xs">
             <a href="/" target="_blank" rel="noreferrer" className="text-slate-500 hover:text-ink">

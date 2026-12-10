@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { AdminLayout } from "../components/AdminLayout";
 import { Badge, Button, Card, ErrorText, Field, Loading, PageHeader, fmtAgo, inputClass, useLoad } from "../components/ui";
-import { createUser, fetchUsers, setUserPassword, updateUser, type AdminUser } from "../lib/admin-api";
+import { createUser, fetchUsers, resetUser2fa, setUserPassword, unlockUser, updateUser, type AdminUser } from "../lib/admin-api";
 import { useAdminAuth } from "../lib/admin-auth-context";
 import { ADMIN_ROLES, ADMIN_ROLE_LABELS, type AdminRole } from "../../../shared/users";
 
@@ -43,7 +43,7 @@ function NewUser({ onDone }: { onDone: () => void }) {
           ))}
         </select>
       </Field>
-      <Field label="Contraseña inicial" hint="Mínimo 10 caracteres. Pasásela por un canal privado.">
+      <Field label="Contraseña inicial" hint="Mínimo 10 caracteres. Pasásela por un canal privado y pedile que la cambie en Mi cuenta.">
         <input type="text" className={inputClass} value={password} onChange={(e) => setPassword(e.target.value)} required minLength={10} autoComplete="new-password" />
       </Field>
       <div className="sm:col-span-2">
@@ -58,6 +58,7 @@ function NewUser({ onDone }: { onDone: () => void }) {
 
 function Row({ u, me, onChange }: { u: AdminUser; me: boolean; onChange: () => Promise<void> }) {
   const [error, setError] = useState<string | null>(null);
+  const locked = !!u.lockedUntil && new Date(u.lockedUntil).getTime() > Date.now();
   const run = async (fn: () => Promise<unknown>) => {
     setError(null);
     try {
@@ -79,6 +80,8 @@ function Row({ u, me, onChange }: { u: AdminUser; me: boolean; onChange: () => P
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {!u.active && <Badge tone="gray">Desactivado</Badge>}
+          {locked && <Badge tone="red">Bloqueado por intentos</Badge>}
+          {u.totpEnabled ? <Badge tone="green">Verificación en 2 pasos</Badge> : <Badge tone="amber">Sin 2 pasos</Badge>}
           <select
             className={`${inputClass} w-auto py-1.5`}
             value={u.role}
@@ -99,6 +102,23 @@ function Row({ u, me, onChange }: { u: AdminUser; me: boolean; onChange: () => P
           >
             Cambiar contraseña
           </Button>
+          {locked && (
+            <Button size="sm" onClick={() => void run(() => unlockUser(u.id))}>
+              Desbloquear
+            </Button>
+          )}
+          {!me && u.totpEnabled && (
+            <Button
+              size="sm"
+              onClick={() => {
+                if (window.confirm(`¿Sacarle la verificación en 2 pasos a ${u.name || u.email}? Usalo solo si perdió el celular y los códigos. Se le cierran las sesiones.`)) {
+                  void run(() => resetUser2fa(u.id));
+                }
+              }}
+            >
+              Sacar 2 pasos
+            </Button>
+          )}
           {!me && (
             <Button size="sm" variant={u.active ? "danger" : "secondary"} onClick={() => void run(() => updateUser(u.id, { active: !u.active }))}>
               {u.active ? "Desactivar" : "Reactivar"}
@@ -121,7 +141,7 @@ export default function Users() {
     <AdminLayout>
       <PageHeader
         title="Usuarios"
-        subtitle="Cada persona con su propio acceso. Administración ve todo; Equipo, todo menos usuarios e integraciones."
+        subtitle="Cada persona con su propio acceso. Administración ve todo; Equipo, todo menos usuarios, integraciones, actividad e importar/exportar."
         actions={!adding && <Button variant="primary" onClick={() => setAdding(true)}>+ Nuevo usuario</Button>}
       />
       {adding && (

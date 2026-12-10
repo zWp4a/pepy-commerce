@@ -3,6 +3,7 @@ import type { OrderPaymentStatus, PaymentRecordStatus } from "../../../shared/pa
 import type { DeliveryStatus } from "../../../shared/deliveries";
 import type { AdminRole } from "../../../shared/users";
 import type { WebhookEvent } from "../../../shared/webhooks";
+import type { ExportEntity, ExportResult, ImportEntity, ImportResult } from "../../../shared/data-io";
 
 export async function adminFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, {
@@ -30,6 +31,7 @@ export type OrderRow = {
   customerName: string;
   customerPhone: string;
   totalCents: number;
+  reference: string | null;
   createdAt: string;
   items: string[];
   deliveryStatus: DeliveryStatus | null;
@@ -149,6 +151,7 @@ export type ManualOrderInput = {
   note?: string;
   confirm: boolean;
   items: { productId: string; size: string; quantity: number; unitPriceCents?: number }[];
+  reference?: string;
 };
 export const createManualOrder = (input: ManualOrderInput) => send<{ id: string }>(`/api/admin/orders`, "POST", input);
 
@@ -188,7 +191,7 @@ export const fetchCustomers = (q = "") =>
 export const fetchCustomer = (id: string) =>
   adminFetch<{
     customer: Customer;
-    orders: { id: string; status: OrderStatus; paymentStatus: OrderPaymentStatus; totalCents: number; createdAt: string; source: OrderSource }[];
+    orders: { id: string; status: OrderStatus; paymentStatus: OrderPaymentStatus; totalCents: number; reference: string | null; createdAt: string; source: OrderSource }[];
   }>(`/api/admin/customers/${id}`);
 export const updateCustomer = (id: string, c: Omit<Customer, "id" | "createdAt">) =>
   send(`/api/admin/customers/${id}`, "PATCH", c);
@@ -216,6 +219,8 @@ export type AdminUser = {
   active: boolean;
   lastLoginAt: string | null;
   createdAt: string;
+  totpEnabled: boolean;
+  lockedUntil: string | null;
 };
 export const fetchUsers = () => adminFetch<{ users: AdminUser[] }>(`/api/admin/users`).then((d) => d.users);
 export const createUser = (u: { email: string; name: string; role: AdminRole; password: string }) =>
@@ -223,6 +228,8 @@ export const createUser = (u: { email: string; name: string; role: AdminRole; pa
 export const updateUser = (id: string, u: Partial<Pick<AdminUser, "name" | "role" | "active">>) =>
   send(`/api/admin/users/${id}`, "PATCH", u);
 export const setUserPassword = (id: string, password: string) => send(`/api/admin/users/${id}/password`, "POST", { password });
+export const resetUser2fa = (id: string) => send(`/api/admin/users/${id}/2fa/reset`, "POST");
+export const unlockUser = (id: string) => send(`/api/admin/users/${id}/unlock`, "POST");
 
 // ---------------------------------------------------------------- Integraciones
 
@@ -264,3 +271,55 @@ export const testWebhook = (id: string) =>
   send<{ ok: boolean; statusCode: number | null; error: string | null }>(`/api/admin/integrations/webhooks/${id}/test`, "POST");
 export const fetchWebhookLog = (id: string) =>
   adminFetch<{ log: WebhookLogEntry[] }>(`/api/admin/integrations/webhooks/${id}/log`).then((d) => d.log);
+
+// ---------------------------------------------------------------- Mi cuenta
+
+export type MySession = { current: boolean; createdAt: string; lastSeenAt: string | null; userAgent: string | null; ip: string | null };
+export type MyAccount = {
+  id: string;
+  email: string;
+  name: string | null;
+  role: AdminRole;
+  totpEnabled: boolean;
+  recoveryCodesLeft: number;
+  passwordChangedAt: string | null;
+  lastLoginAt: string | null;
+  sessions: MySession[];
+};
+export const fetchMyAccount = () => adminFetch<MyAccount>(`/api/admin/me`);
+export const changeMyPassword = (current: string, password: string) => send(`/api/admin/me/password`, "POST", { current, password });
+export const revokeOtherSessions = () => send(`/api/admin/me/sessions/revoke-others`, "POST");
+export const setup2fa = (password: string) => send<{ secret: string; uri: string }>(`/api/admin/me/2fa/setup`, "POST", { password });
+export const enable2fa = (code: string) => send<{ recoveryCodes: string[] }>(`/api/admin/me/2fa/enable`, "POST", { code });
+export const disable2fa = (password: string) => send(`/api/admin/me/2fa/disable`, "POST", { password });
+export const regenerateRecoveryCodes = (password: string) =>
+  send<{ recoveryCodes: string[] }>(`/api/admin/me/2fa/recovery-codes`, "POST", { password });
+
+// ---------------------------------------------------------------- Actividad
+
+export type AuditEntry = {
+  id: string;
+  createdAt: string;
+  actorId: string | null;
+  actorEmail: string | null;
+  action: string;
+  entity: string | null;
+  entityId: string | null;
+  detail: string | null;
+  ip: string | null;
+};
+export const fetchAudit = (params: { action?: string; before?: string }) => {
+  const q = new URLSearchParams(Object.entries(params).filter(([, v]) => v) as [string, string][]);
+  return adminFetch<{ entries: AuditEntry[]; next: string | null }>(`/api/admin/audit?${q}`);
+};
+
+// ---------------------------------------------------------------- Importar / exportar
+
+export const importRows = (
+  entity: ImportEntity,
+  body: { rows: Record<string, string>[]; dryRun: boolean; skipExisting?: boolean; fileName?: string },
+) => send<ImportResult>(`/api/admin/data/import/${entity}`, "POST", body);
+export const exportRows = (entity: ExportEntity, range: { from?: string; to?: string } = {}) => {
+  const q = new URLSearchParams(Object.entries(range).filter(([, v]) => v) as [string, string][]);
+  return adminFetch<ExportResult>(`/api/admin/data/export/${entity}?${q}`);
+};

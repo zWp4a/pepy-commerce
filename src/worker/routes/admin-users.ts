@@ -5,12 +5,21 @@ import type { AdminVariables } from "../middleware/require-admin";
 import { createDb, type Db } from "../db/client";
 import { adminUsers, sessions } from "../db/schema";
 import { hashPassword } from "../services/auth/password";
+import { revokeSessions } from "../services/auth/session";
+import { audit } from "../services/audit";
+import { clientIp } from "../middleware/rate-limit";
+import { PASSWORD_SCHEMA } from "./admin-me";
 import { ADMIN_ROLES } from "../../shared/users";
 
 type Ctx = { Bindings: Env; Variables: AdminVariables };
 export const adminUsersRoutes = new Hono<Ctx>();
 
-const PASSWORD = z.string().min(10, "La contraseña tiene que tener al menos 10 caracteres").max(200);
+const PASSWORD = PASSWORD_SCHEMA;
+
+function actor(c: { get: (k: "admin") => AdminVariables["admin"]; req: { raw: Request } }) {
+  const a = c.get("admin");
+  return { actorId: a.adminUserId, actorEmail: a.adminEmail, ip: clientIp(c.req.raw.headers) };
+}
 
 adminUsersRoutes.get("/", async (c) => {
   const db = createDb(c.env.DB);
@@ -22,6 +31,8 @@ adminUsersRoutes.get("/", async (c) => {
       role: adminUsers.role,
       active: adminUsers.active,
       lastLoginAt: adminUsers.lastLoginAt,
+      totpEnabled: adminUsers.totpEnabled,
+      lockedUntil: adminUsers.lockedUntil,
       createdAt: adminUsers.createdAt,
     })
     .from(adminUsers)
@@ -50,6 +61,7 @@ adminUsersRoutes.post("/", async (c) => {
     role: parsed.data.role,
     passwordHash: await hashPassword(parsed.data.password),
   });
+  await audit(db, { ...actor(c), action: "usuario_creado", entity: "usuario", entityId: id, detail: `${parsed.data.email} (${parsed.data.role})` });
   return c.json({ id }, 201);
 });
 
@@ -85,6 +97,8 @@ adminUsersRoutes.patch("/:id", async (c) => {
   await db.update(adminUsers).set(parsed.data).where(eq(adminUsers.id, id));
   // Desactivar corta las sesiones abiertas.
   if (parsed.data.active === false) await db.delete(sessions).where(eq(sessions.adminUserId, id));
+  const changes = Object.entries(parsed.data).map(([k, v]) => `${k}: ${String(v)}`).join(", ");
+  await audit(db, { ...actor(c), action: "usuario_modificado", entity: "usuario", entityId: id, detail: `${user.email} → ${changes}` });
   return c.json({ ok: true });
 });
 
@@ -95,11 +109,41 @@ adminUsersRoutes.post("/:id/password", async (c) => {
   const db = createDb(c.env.DB);
   const result = await db
     .update(adminUsers)
-    .set({ passwordHash: await hashPassword(parsed.data.password) })
+    .set({
+      passwordHash: await hashPassword(parsed.data.password),
+      passwordChangedAt: new Date().toISOString(),
+      failedLogins: 0,
+      lockedUntil: null,
+    })
     .where(eq(adminUsers.id, id))
-    .returning({ id: adminUsers.id });
+    .returning({ id: adminUsers.id, email: adminUsers.email });
   if (result.length === 0) return c.json({ error: "Usuario no encontrado" }, 404);
-  // Cambiar la contraseña cierra las otras sesiones de ese usuario.
-  await db.delete(sessions).where(and(eq(sessions.adminUserId, id), ne(sessions.adminUserId, c.get("admin").adminUserId)));
+  // Cambiar la contraseña cierra las sesiones de ese usuario (salvo la tuya, si sos vos).
+  await revokeSessions(db, id, id === c.get("admin").adminUserId ? c.get("admin").sessionId : undefined);
+  await audit(db, { ...actor(c), action: "password_cambiada", entity: "usuario", entityId: id, detail: `${result[0]!.email}, por un administrador` });
+  return c.json({ ok: true });
+});
+
+/** Si alguien pierde el celular y los códigos: un admin le saca el segundo factor. */
+adminUsersRoutes.post("/:id/2fa/reset", async (c) => {
+  const id = c.req.param("id");
+  if (id === c.get("admin").adminUserId) return c.json({ error: "El tuyo se maneja desde Mi cuenta" }, 400);
+  const db = createDb(c.env.DB);
+  const result = await db
+    .update(adminUsers)
+    .set({ totpEnabled: false, totpSecret: null, totpLastStep: null, recoveryCodes: null })
+    .where(eq(adminUsers.id, id))
+    .returning({ email: adminUsers.email });
+  if (result.length === 0) return c.json({ error: "Usuario no encontrado" }, 404);
+  await revokeSessions(db, id);
+  await audit(db, { ...actor(c), action: "2fa_reseteado", entity: "usuario", entityId: id, detail: result[0]!.email });
+  return c.json({ ok: true });
+});
+
+/** Desbloquear antes de los 15 minutos. */
+adminUsersRoutes.post("/:id/unlock", async (c) => {
+  const db = createDb(c.env.DB);
+  await db.update(adminUsers).set({ failedLogins: 0, lockedUntil: null }).where(eq(adminUsers.id, c.req.param("id")));
+  await audit(db, { ...actor(c), action: "usuario_modificado", entity: "usuario", entityId: c.req.param("id"), detail: "desbloqueado" });
   return c.json({ ok: true });
 });

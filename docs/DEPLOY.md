@@ -56,6 +56,11 @@ Body Alma y a Gift Card su propia foto en vez del collage. No toca productos ni 
 subidas desde el panel. Si se publica el código antes de correrla, las fotos se siguen
 viendo igual (el código resuelve la clave vieja), salvo esos dos productos.
 
+La `0004_seguridad_importacion` agrega el bloqueo por intentos fallidos, la verificación
+en 2 pasos, el vencimiento de sesiones por inactividad, el registro de actividad y el
+número de factura en las ventas. Solo agrega columnas y tablas. **Hay que correrla antes
+de publicar**: el login lee las columnas nuevas y, sin ellas, nadie puede entrar al panel.
+
 La `0003_backoffice` crea clientas, cobros, entregas, el historial de cada venta, los
 webhooks y los roles de usuario. Traduce lo que ya había: arma una clienta por teléfono
 con sus pedidos, registra un cobro por el total en las ventas que estaban "pagada" o

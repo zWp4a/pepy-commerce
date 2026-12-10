@@ -4,7 +4,7 @@ import { fetchMe, login as apiLogin, logout as apiLogout, type AdminSession } fr
 type AdminAuthValue = {
   admin: AdminSession;
   loading: boolean;
-  login: (email: string, password: string) => Promise<void>;
+  login: (email: string, password: string, code?: string) => Promise<"ok" | "code">;
   logout: () => Promise<void>;
 };
 
@@ -20,9 +20,10 @@ export function AdminAuthProvider({ children }: { children: ReactNode }) {
       .finally(() => setLoading(false));
   }, []);
 
-  const login = useCallback(async (email: string, password: string) => {
-    await apiLogin(email, password);
-    setAdmin(await fetchMe());
+  const login = useCallback(async (email: string, password: string, code?: string) => {
+    const result = await apiLogin(email, password, code);
+    if (result === "ok") setAdmin(await fetchMe());
+    return result;
   }, []);
 
   const logout = useCallback(async () => {

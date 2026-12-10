@@ -13,7 +13,7 @@ import {
   cx,
   fmtAgo,
   inputClass,
-  shortId,
+  orderLabel,
   useLoad,
 } from "../components/ui";
 import { fetchOrders } from "../lib/admin-api";
@@ -126,7 +126,7 @@ export default function Orders() {
                   >
                     <td className="px-4 py-3 align-top">
                       <Link to={`/admin/orders/${o.id}`} className="font-medium text-ink tabular-nums" onClick={(e) => e.stopPropagation()}>
-                        {shortId(o.id)}
+                        {orderLabel(o)}
                       </Link>
                       <p className="text-xs text-slate-400">
                         {fmtAgo(o.createdAt)} · {ORDER_SOURCE_LABELS[o.source] ?? o.source}

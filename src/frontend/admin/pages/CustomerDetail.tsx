@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { AdminLayout } from "../components/AdminLayout";
-import { Button, Card, ErrorText, Field, Loading, OrderBadge, PaymentBadge, fmtDate, inputClass, shortId, useLoad, waLink } from "../components/ui";
+import { Button, Card, ErrorText, Field, Loading, OrderBadge, PaymentBadge, fmtDate, inputClass, orderLabel, useLoad, waLink } from "../components/ui";
 import { fetchCustomer, updateCustomer, type Customer } from "../lib/admin-api";
 import { formatPrice } from "../../lib/format";
 import { DEPARTMENTS } from "../../../shared/deliveries";
@@ -121,7 +121,7 @@ export default function CustomerDetail() {
                 <li key={o.id}>
                   <Link to={`/admin/orders/${o.id}`} className="block px-5 py-3 hover:bg-slate-50">
                     <div className="flex items-center justify-between text-sm">
-                      <span className="font-medium text-ink tabular-nums">{shortId(o.id)}</span>
+                      <span className="font-medium text-ink tabular-nums">{orderLabel(o)}</span>
                       <span className="font-medium tabular-nums">{formatPrice(o.totalCents)}</span>
                     </div>
                     <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-slate-400">

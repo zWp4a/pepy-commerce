@@ -35,6 +35,9 @@ export function fmtAgo(iso: string): string {
 
 export const shortId = (id: string) => `#${id.slice(0, 6).toUpperCase()}`;
 
+/** El número de factura o ticket si lo tiene; si no, el código corto. */
+export const orderLabel = (o: { id: string; reference?: string | null }) => o.reference || shortId(o.id);
+
 export function waLink(phone: string, text?: string): string {
   let digits = phone.replace(/\D/g, "");
   if (digits.startsWith("0")) digits = `598${digits.slice(1)}`;

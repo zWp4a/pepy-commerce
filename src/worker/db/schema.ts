@@ -60,6 +60,8 @@ export const orders = sqliteTable("orders", {
   customerPhone: text("customer_phone").notNull(),
   customerNote: text("customer_note"),
   totalCents: integer("total_cents").notNull(),
+  /** Número de comprobante (factura, ticket). Único cuando está. */
+  reference: text("reference"),
   createdAt: text("created_at").notNull().default(sql`(current_timestamp)`),
   updatedAt: text("updated_at").notNull().default(sql`(current_timestamp)`),
 });
@@ -97,6 +99,16 @@ export const adminUsers = sqliteTable("admin_users", {
   passwordHash: text("password_hash").notNull(),
   createdAt: text("created_at").notNull().default(sql`(current_timestamp)`),
   lastLoginAt: text("last_login_at"),
+  failedLogins: integer("failed_logins").notNull().default(0),
+  lockedUntil: text("locked_until"),
+  /** Secreto TOTP en base32. Con totpEnabled=false es uno pendiente de confirmar. */
+  totpSecret: text("totp_secret"),
+  totpEnabled: integer("totp_enabled", { mode: "boolean" }).notNull().default(false),
+  /** Último paso de 30 s aceptado: impide reusar el mismo código. */
+  totpLastStep: integer("totp_last_step"),
+  /** Hashes SHA-256 de los códigos de recuperación que quedan sin usar. */
+  recoveryCodes: text("recovery_codes", { mode: "json" }).$type<string[]>(),
+  passwordChangedAt: text("password_changed_at"),
 });
 
 export const sessions = sqliteTable("sessions", {
@@ -107,6 +119,8 @@ export const sessions = sqliteTable("sessions", {
   expiresAt: text("expires_at").notNull(),
   createdAt: text("created_at").notNull().default(sql`(current_timestamp)`),
   userAgent: text("user_agent"),
+  lastSeenAt: text("last_seen_at"),
+  ip: text("ip"),
 });
 
 export const notificationLog = sqliteTable("notification_log", {
@@ -203,6 +217,18 @@ export const webhookLog = sqliteTable("webhook_log", {
   error: text("error"),
   durationMs: integer("duration_ms"),
   createdAt: text("created_at").notNull().default(sql`(current_timestamp)`),
+});
+
+export const auditLog = sqliteTable("audit_log", {
+  id: text("id").primaryKey(),
+  createdAt: text("created_at").notNull(),
+  actorId: text("actor_id").references(() => adminUsers.id, { onDelete: "set null" }),
+  actorEmail: text("actor_email"),
+  action: text("action").notNull(),
+  entity: text("entity"),
+  entityId: text("entity_id"),
+  detail: text("detail"),
+  ip: text("ip"),
 });
 
 export const productsRelations = relations(products, ({ many }) => ({
