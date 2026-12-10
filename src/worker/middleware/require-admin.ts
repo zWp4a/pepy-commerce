@@ -3,8 +3,10 @@ import { getCookie } from "hono/cookie";
 import { createDb } from "../db/client";
 import { resolveSession, SESSION_COOKIE } from "../services/auth/session";
 
+import type { AdminRole } from "../../shared/users";
+
 export type AdminVariables = {
-  admin: { adminUserId: string; adminEmail: string };
+  admin: { adminUserId: string; adminEmail: string; adminName: string | null; role: AdminRole };
 };
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
@@ -26,3 +28,10 @@ export const requireAdmin = createMiddleware<{ Bindings: Env; Variables: AdminVa
   c.set("admin", session);
   await next();
 });
+
+/** Solo para lo sensible: usuarios, claves e integraciones. Va después de requireAdmin. */
+export const requireRole = (role: AdminRole) =>
+  createMiddleware<{ Bindings: Env; Variables: AdminVariables }>(async (c, next) => {
+    if (c.get("admin").role !== role) return c.json({ error: "No tenés permiso para esto" }, 403);
+    await next();
+  });

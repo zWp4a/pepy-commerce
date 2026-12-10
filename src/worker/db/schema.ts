@@ -28,13 +28,34 @@ export const productImages = sqliteTable("product_images", {
   sortOrder: integer("sort_order").notNull().default(0),
 });
 
+export const customers = sqliteTable("customers", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  phone: text("phone").notNull(),
+  /** Solo dígitos, con el 598 pasado a 0: ver src/shared/phone.ts. */
+  phoneKey: text("phone_key").notNull().unique(),
+  email: text("email"),
+  department: text("department"),
+  city: text("city"),
+  address: text("address"),
+  addressNotes: text("address_notes"),
+  notes: text("notes"),
+  createdAt: text("created_at").notNull().default(sql`(current_timestamp)`),
+  updatedAt: text("updated_at").notNull().default(sql`(current_timestamp)`),
+});
+
 export const orders = sqliteTable("orders", {
   id: text("id").primaryKey(),
   status: text("status", {
-    enum: ["pendiente", "confirmada", "pagada", "entregada", "cancelada"],
+    enum: ["pendiente", "confirmada", "entregada", "cancelada"],
   })
     .notNull()
     .default("pendiente"),
+  customerId: text("customer_id").references(() => customers.id, { onDelete: "set null" }),
+  paymentStatus: text("payment_status", { enum: ["pendiente", "parcial", "pagado"] })
+    .notNull()
+    .default("pendiente"),
+  source: text("source").notNull().default("web"),
   customerName: text("customer_name").notNull(),
   customerPhone: text("customer_phone").notNull(),
   customerNote: text("customer_note"),
@@ -70,6 +91,9 @@ export const orderStatusHistory = sqliteTable("order_status_history", {
 export const adminUsers = sqliteTable("admin_users", {
   id: text("id").primaryKey(),
   email: text("email").notNull().unique(),
+  name: text("name"),
+  role: text("role", { enum: ["admin", "equipo"] }).notNull().default("admin"),
+  active: integer("active", { mode: "boolean" }).notNull().default(true),
   passwordHash: text("password_hash").notNull(),
   createdAt: text("created_at").notNull().default(sql`(current_timestamp)`),
   lastLoginAt: text("last_login_at"),
@@ -93,6 +117,91 @@ export const notificationLog = sqliteTable("notification_log", {
   channel: text("channel", { enum: ["email", "whatsapp"] }).notNull(),
   status: text("status", { enum: ["sent", "failed"] }).notNull(),
   providerResponse: text("provider_response"),
+  createdAt: text("created_at").notNull().default(sql`(current_timestamp)`),
+});
+
+export const payments = sqliteTable("payments", {
+  id: text("id").primaryKey(),
+  orderId: text("order_id")
+    .notNull()
+    .references(() => orders.id, { onDelete: "cascade" }),
+  method: text("method").notNull(),
+  amountCents: integer("amount_cents").notNull(),
+  status: text("status", { enum: ["aprobado", "pendiente", "rechazado", "anulado"] }).notNull(),
+  /** Número de operación, comprobante, etc. */
+  reference: text("reference"),
+  /** Id del pago en la pasarela, cuando la hay. */
+  externalId: text("external_id"),
+  note: text("note"),
+  createdBy: text("created_by").references(() => adminUsers.id, { onDelete: "set null" }),
+  createdAt: text("created_at").notNull().default(sql`(current_timestamp)`),
+  updatedAt: text("updated_at").notNull().default(sql`(current_timestamp)`),
+});
+
+export const deliveries = sqliteTable("deliveries", {
+  id: text("id").primaryKey(),
+  orderId: text("order_id")
+    .notNull()
+    .references(() => orders.id, { onDelete: "cascade" }),
+  method: text("method").notNull(),
+  status: text("status", {
+    enum: ["a_preparar", "preparada", "en_camino", "entregada", "fallida", "cancelada"],
+  })
+    .notNull()
+    .default("a_preparar"),
+  /** Quién lo lleva: nombre del cadete, "DAC", etc. */
+  carrier: text("carrier"),
+  trackingCode: text("tracking_code"),
+  trackingUrl: text("tracking_url"),
+  recipientName: text("recipient_name").notNull(),
+  recipientPhone: text("recipient_phone").notNull(),
+  department: text("department"),
+  city: text("city"),
+  address: text("address"),
+  addressNotes: text("address_notes"),
+  /** Fecha prevista, AAAA-MM-DD. */
+  scheduledFor: text("scheduled_for"),
+  costCents: integer("cost_cents"),
+  externalId: text("external_id"),
+  note: text("note"),
+  deliveredAt: text("delivered_at"),
+  createdAt: text("created_at").notNull().default(sql`(current_timestamp)`),
+  updatedAt: text("updated_at").notNull().default(sql`(current_timestamp)`),
+});
+
+/** El "chatter" de Odoo: todo lo que le pasa a una venta, en orden. */
+export const orderEvents = sqliteTable("order_events", {
+  id: text("id").primaryKey(),
+  orderId: text("order_id")
+    .notNull()
+    .references(() => orders.id, { onDelete: "cascade" }),
+  kind: text("kind", { enum: ["sistema", "estado", "pago", "entrega", "nota", "cliente"] }).notNull(),
+  message: text("message").notNull(),
+  adminUserId: text("admin_user_id").references(() => adminUsers.id, { onDelete: "set null" }),
+  createdAt: text("created_at").notNull().default(sql`(current_timestamp)`),
+});
+
+/** Webhooks salientes: avisos firmados a otros sistemas (n8n, Make, una planilla...). */
+export const webhookEndpoints = sqliteTable("webhook_endpoints", {
+  id: text("id").primaryKey(),
+  url: text("url").notNull(),
+  description: text("description"),
+  secret: text("secret").notNull(),
+  events: text("events", { mode: "json" }).$type<string[]>().notNull(),
+  active: integer("active", { mode: "boolean" }).notNull().default(true),
+  createdAt: text("created_at").notNull().default(sql`(current_timestamp)`),
+});
+
+export const webhookLog = sqliteTable("webhook_log", {
+  id: text("id").primaryKey(),
+  endpointId: text("endpoint_id")
+    .notNull()
+    .references(() => webhookEndpoints.id, { onDelete: "cascade" }),
+  event: text("event").notNull(),
+  statusCode: integer("status_code"),
+  ok: integer("ok", { mode: "boolean" }).notNull(),
+  error: text("error"),
+  durationMs: integer("duration_ms"),
   createdAt: text("created_at").notNull().default(sql`(current_timestamp)`),
 });
 

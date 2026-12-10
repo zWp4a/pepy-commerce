@@ -184,7 +184,7 @@ export function Catalog({
 
       {shownHead && <CollectionHead collection={shownHead} count={shown.length} entering={entering} />}
 
-      <div className="grid">
+      <div className="store-grid">
         {shownCampaign && <Campaign entering={entering} />}
         {shown.length === 0 ? (
           <p className="empty prose">No encontramos piezas con ese criterio.</p>

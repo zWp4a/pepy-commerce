@@ -1,4 +1,6 @@
-export type AdminSession = { email: string } | null;
+import type { AdminRole } from "../../../shared/users";
+
+export type AdminSession = { id: string; email: string; name: string | null; role: AdminRole } | null;
 
 export async function fetchMe(): Promise<AdminSession> {
   const res = await fetch("/api/auth/me");

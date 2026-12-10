@@ -1,95 +1,138 @@
-import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { AdminLayout } from "../components/AdminLayout";
-import { StatusBadge } from "../components/StatusBadge";
-import { fetchOrders, type OrderSummary } from "../lib/admin-api";
+import { Card, Empty, ErrorText, Loading, PageHeader, cx, useLoad } from "../components/ui";
+import { fetchDashboard } from "../lib/admin-api";
+import { useAdminAuth } from "../lib/admin-auth-context";
 import { formatPrice } from "../../lib/format";
-import { ORDER_STATUSES, ORDER_STATUS_LABELS, type OrderStatus } from "../../../shared/order-status";
+import { DELIVERY_STATUS_LABELS, OPEN_DELIVERY_STATUSES } from "../../../shared/deliveries";
 
-function formatDate(iso: string): string {
-  return new Date(iso.replace(" ", "T") + "Z").toLocaleString("es-UY", {
-    day: "2-digit",
-    month: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
+function Kpi({ label, value, detail, to, tone = "default" }: { label: string; value: string; detail?: string; to?: string; tone?: "default" | "alert" }) {
+  const body = (
+    <div
+      className={cx(
+        "h-full rounded-xl border bg-white p-5 transition",
+        tone === "alert" ? "border-amber-200 bg-amber-50/40" : "border-slate-200",
+        to && "hover:border-ink/40 hover:shadow-sm",
+      )}
+    >
+      <p className="text-xs font-medium tracking-wide text-slate-500 uppercase">{label}</p>
+      <p className="mt-2 text-3xl font-semibold text-slate-900 tabular-nums">{value}</p>
+      {detail && <p className="mt-1 text-sm text-slate-500">{detail}</p>}
+    </div>
+  );
+  return to ? <Link to={to}>{body}</Link> : body;
+}
+
+function last14(daily: { day: string; totalCents: number; count: number }[]) {
+  const byDay = new Map(daily.map((d) => [d.day, d]));
+  return Array.from({ length: 14 }, (_, i) => {
+    const d = new Date(Date.now() - (13 - i) * 86400000);
+    const key = d.toISOString().slice(0, 10);
+    return { key, label: d.getUTCDate(), totalCents: byDay.get(key)?.totalCents ?? 0, count: byDay.get(key)?.count ?? 0 };
   });
 }
 
 export default function Dashboard() {
-  const [orders, setOrders] = useState<OrderSummary[]>([]);
-  const [filter, setFilter] = useState<OrderStatus | "todas">("todas");
-  const [status, setStatus] = useState<"loading" | "ok" | "error">("loading");
-
-  const load = () => {
-    setStatus("loading");
-    fetchOrders(filter === "todas" ? undefined : filter)
-      .then((data) => {
-        setOrders(data);
-        setStatus("ok");
-      })
-      .catch(() => setStatus("error"));
-  };
-
-  useEffect(load, [filter]);
+  const { admin } = useAdminAuth();
+  const { data, error, loading } = useLoad(fetchDashboard, []);
+  const firstName = (admin?.name || "").split(" ")[0];
 
   return (
     <AdminLayout>
-      <div className="flex items-center justify-between">
-        <h1 className="font-serif text-2xl text-ink">Ventas</h1>
-        <button type="button" onClick={load} className="text-sm text-pepy hover:underline">
-          Actualizar
-        </button>
-      </div>
+      <PageHeader title={firstName ? `Hola, ${firstName}` : "Inicio"} subtitle="Lo que hay que hacer hoy y cómo viene el mes." />
+      {loading && !data && <Loading />}
+      <ErrorText>{error}</ErrorText>
+      {data && (
+        <>
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <Kpi
+              label="Por confirmar"
+              value={String(data.toConfirm)}
+              detail="Pedidos nuevos de la web"
+              to="/admin/orders?status=pendiente"
+              tone={data.toConfirm > 0 ? "alert" : "default"}
+            />
+            <Kpi
+              label="Por despachar"
+              value={String(data.toShip)}
+              detail="Confirmadas sin entrega"
+              to="/admin/orders?status=confirmada"
+              tone={data.toShip > 0 ? "alert" : "default"}
+            />
+            <Kpi
+              label="Por cobrar"
+              value={formatPrice(data.toCollect.totalCents)}
+              detail={`${data.toCollect.count} ${data.toCollect.count === 1 ? "venta" : "ventas"}`}
+              to="/admin/orders?payment=pendiente"
+            />
+            <Kpi
+              label="Vendido este mes"
+              value={formatPrice(data.month.totalCents)}
+              detail={`${data.month.count} ${data.month.count === 1 ? "venta" : "ventas"}${
+                data.month.count ? ` · ticket ${formatPrice(Math.round(data.month.totalCents / data.month.count))}` : ""
+              }`}
+            />
+          </div>
 
-      <div className="mt-4 flex gap-2 overflow-x-auto pb-2">
-        {(["todas", ...ORDER_STATUSES] as const).map((s) => (
-          <button
-            key={s}
-            type="button"
-            onClick={() => setFilter(s)}
-            className={`shrink-0 rounded-full px-4 py-1.5 text-sm font-medium transition ${
-              filter === s ? "bg-ink text-white" : "bg-ink/5 text-ink/70 hover:bg-ink/10"
-            }`}
-          >
-            {s === "todas" ? "Todas" : ORDER_STATUS_LABELS[s]}
-          </button>
-        ))}
-      </div>
+          <div className="mt-6 grid gap-6 lg:grid-cols-3">
+            <Card title="Últimos 14 días" className="lg:col-span-2">
+              {(() => {
+                const days = last14(data.daily);
+                const max = Math.max(...days.map((d) => d.totalCents), 1);
+                return (
+                  <div className="flex h-44 gap-1.5">
+                    {days.map((d) => (
+                      <div key={d.key} className="group flex flex-1 flex-col items-center gap-1">
+                        <div className="relative flex w-full flex-1 items-end">
+                          <div
+                            className={cx("w-full rounded-t", d.totalCents ? "bg-ink/80 group-hover:bg-ink" : "bg-slate-100")}
+                            style={{ height: `${Math.max((d.totalCents / max) * 100, d.totalCents ? 4 : 2)}%` }}
+                            title={`${d.count} ventas · ${formatPrice(d.totalCents)}`}
+                          />
+                        </div>
+                        <span className="text-[10px] text-slate-400 tabular-nums">{d.label}</span>
+                      </div>
+                    ))}
+                  </div>
+                );
+              })()}
+            </Card>
 
-      <div className="mt-6 overflow-x-auto rounded-2xl border border-ink/10 bg-white">
-        {status === "loading" && <p className="p-6 text-sm text-ink/50">Cargando…</p>}
-        {status === "error" && <p className="p-6 text-sm text-red-600">No se pudieron cargar las ventas.</p>}
-        {status === "ok" && orders.length === 0 && <p className="p-6 text-sm text-ink/50">No hay ventas todavía.</p>}
-        {status === "ok" && orders.length > 0 && (
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-ink/10 text-xs text-ink/50 uppercase">
-              <tr>
-                <th className="px-4 py-3 font-medium">Fecha</th>
-                <th className="px-4 py-3 font-medium">Cliente</th>
-                <th className="px-4 py-3 font-medium">Total</th>
-                <th className="px-4 py-3 font-medium">Estado</th>
-              </tr>
-            </thead>
-            <tbody>
-              {orders.map((o) => (
-                <tr key={o.id} className="border-b border-ink/5 last:border-0 hover:bg-ink/[0.02]">
-                  <td className="px-4 py-3 text-ink/60">{formatDate(o.createdAt)}</td>
-                  <td className="px-4 py-3">
-                    <Link to={`/admin/orders/${o.id}`} className="font-medium text-ink hover:text-pepy">
-                      {o.customerName}
-                    </Link>
-                    <p className="text-xs text-ink/50">{o.customerPhone}</p>
-                  </td>
-                  <td className="px-4 py-3 text-ink">{formatPrice(o.totalCents)}</td>
-                  <td className="px-4 py-3">
-                    <StatusBadge status={o.status} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </div>
+            <Card title="Entregas en curso" actions={<Link to="/admin/deliveries" className="text-xs text-ink hover:underline">Ver tablero →</Link>}>
+              <ul className="space-y-2.5">
+                {OPEN_DELIVERY_STATUSES.map((s) => {
+                  const n = data.openDeliveries.find((d) => d.status === s)?.count ?? 0;
+                  return (
+                    <li key={s} className="flex items-center justify-between text-sm">
+                      <span className="text-slate-600">{DELIVERY_STATUS_LABELS[s]}</span>
+                      <span className={cx("font-semibold tabular-nums", n ? "text-slate-900" : "text-slate-300")}>{n}</span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </Card>
+          </div>
+
+          <Card title="Lo más vendido este mes" className="mt-6" padded={false}>
+            {data.topProducts.length === 0 ? (
+              <Empty>Todavía no hay ventas este mes.</Empty>
+            ) : (
+              <table className="w-full text-sm">
+                <tbody>
+                  {data.topProducts.map((p, i) => (
+                    <tr key={p.name} className="border-b border-slate-100 last:border-0">
+                      <td className="w-10 py-3 pl-5 text-slate-400 tabular-nums">{i + 1}</td>
+                      <td className="py-3 font-medium text-slate-800">{p.name}</td>
+                      <td className="py-3 text-right text-slate-500 tabular-nums">{p.units} u.</td>
+                      <td className="py-3 pr-5 text-right text-slate-800 tabular-nums">{formatPrice(p.totalCents)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </Card>
+        </>
+      )}
     </AdminLayout>
   );
 }

@@ -43,6 +43,9 @@ export async function resolveSession(db: Db, token: string) {
       expiresAt: sessions.expiresAt,
       adminUserId: adminUsers.id,
       adminEmail: adminUsers.email,
+      adminName: adminUsers.name,
+      role: adminUsers.role,
+      active: adminUsers.active,
     })
     .from(sessions)
     .innerJoin(adminUsers, eq(adminUsers.id, sessions.adminUserId))
@@ -51,11 +54,17 @@ export async function resolveSession(db: Db, token: string) {
 
   const row = rows[0];
   if (!row) return null;
+  // Un usuario desactivado pierde el acceso en el próximo pedido, aunque
+  // tenga una sesión abierta.
+  if (!row.active) {
+    await db.delete(sessions).where(eq(sessions.id, tokenHash));
+    return null;
+  }
   if (new Date(row.expiresAt).getTime() < Date.now()) {
     await db.delete(sessions).where(eq(sessions.id, tokenHash));
     return null;
   }
-  return { adminUserId: row.adminUserId, adminEmail: row.adminEmail };
+  return { adminUserId: row.adminUserId, adminEmail: row.adminEmail, adminName: row.adminName, role: row.role };
 }
 
 export async function destroySession(db: Db, token: string): Promise<void> {

@@ -5,6 +5,8 @@ import { products, productImages, orders, orderItems, orderStatusHistory } from 
 import { createOrderSchema } from "../../shared/order";
 import { isWithinRateLimit, clientIp } from "../middleware/rate-limit";
 import { resolveImageUrl } from "../../shared/image";
+import { eventInsert, loadOrder, upsertCustomer } from "../services/backoffice/orders";
+import { emit } from "../integrations/webhooks";
 import { NotificationService } from "../services/notifications/notification-service";
 import { EmailNotificationChannel } from "../services/notifications/email-channel";
 
@@ -121,11 +123,14 @@ publicRoutes.post("/orders", async (c) => {
 
   const totalCents = resolvedItems.reduce((sum, i) => sum + i.subtotalCents, 0);
   const orderId = crypto.randomUUID();
+  const customerId = await upsertCustomer(db, { name: input.customerName, phone: input.customerPhone });
 
   await db.batch([
     db.insert(orders).values({
       id: orderId,
       status: "pendiente",
+      customerId,
+      source: "web",
       customerName: input.customerName,
       customerPhone: input.customerPhone,
       customerNote: input.customerNote || null,
@@ -144,6 +149,7 @@ publicRoutes.post("/orders", async (c) => {
       fromStatus: null,
       toStatus: "pendiente",
     }),
+    eventInsert(db, orderId, "sistema", "Pedido recibido desde la web"),
   ]);
 
   const notificationService = new NotificationService(db, [
@@ -159,6 +165,8 @@ publicRoutes.post("/orders", async (c) => {
       items: resolvedItems,
     }),
   );
+
+  c.executionCtx.waitUntil(loadOrder(db, orderId).then((payload) => emit(db, "order.created", payload)));
 
   return c.json({ id: orderId }, 201);
 });

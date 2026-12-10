@@ -132,7 +132,7 @@ function Store() {
           <h1 className="sr">Pepy · Lencería con envíos a todo Uruguay</h1>
           {status === "loading" && (
             <div className="pepy-wrap" id="catalogo">
-              <div className="grid grid--ghost" aria-label="Cargando el catálogo">
+              <div className="store-grid store-grid--ghost" aria-label="Cargando el catálogo">
                 {Array.from({ length: 6 }, (_, i) => (
                   <div key={i} className="ghost" />
                 ))}

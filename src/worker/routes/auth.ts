@@ -39,7 +39,7 @@ authRoutes.post("/login", async (c) => {
     ? await verifyPassword(parsed.data.password, user.passwordHash)
     : await verifyPassword(parsed.data.password, "pbkdf2$210000$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAA");
 
-  if (!user || !validPassword) {
+  if (!user || !validPassword || !user.active) {
     return c.json({ error: "Email o contraseña inválidos" }, 401);
   }
 
@@ -72,5 +72,9 @@ authRoutes.get("/me", async (c) => {
   if (!token) return c.json({ admin: null });
   const db = createDb(c.env.DB);
   const session = await resolveSession(db, token);
-  return c.json({ admin: session ? { email: session.adminEmail } : null });
+  return c.json({
+    admin: session
+      ? { id: session.adminUserId, email: session.adminEmail, name: session.adminName, role: session.role }
+      : null,
+  });
 });
