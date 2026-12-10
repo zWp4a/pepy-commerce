@@ -1,8 +1,9 @@
 import { Hono } from "hono";
 import { desc, eq } from "drizzle-orm";
 import { createDb } from "../db/client";
-import { products, productImages } from "../db/schema";
-import { productInputSchema, MAX_IMAGE_BYTES, ALLOWED_IMAGE_TYPES } from "../../shared/product";
+import { products, productImages, stockMoves, adminUsers, deliveries, orders } from "../db/schema";
+import { productInputSchema, stockOperationSchema, MAX_IMAGE_BYTES, ALLOWED_IMAGE_TYPES } from "../../shared/product";
+import { onHand, reserved, stockKey, stockMoveStmts, type Stmt } from "../services/backoffice/fulfillment";
 import type { AdminVariables } from "../middleware/require-admin";
 
 export const adminProductsRoutes = new Hono<{ Bindings: Env; Variables: AdminVariables }>();
@@ -28,18 +29,111 @@ async function uniqueSlug(db: ReturnType<typeof createDb>, base: string, exclude
   }
 }
 
+/** Stock por talle: en mano, reservado (vendido sin entregar) y disponible. */
+function stockSummary(
+  p: { id: string; sizes: string[]; trackStock: boolean; minStock: number },
+  hand: Map<string, number>,
+  res: Map<string, number>,
+) {
+  if (!p.trackStock) return null;
+  const known = new Set(p.sizes);
+  for (const k of hand.keys()) if (k.startsWith(`${p.id}|`)) known.add(k.slice(p.id.length + 1));
+  const bySize = [...known].map((size) => {
+    const k = stockKey(p.id, size);
+    const h = hand.get(k) ?? 0;
+    const r = res.get(k) ?? 0;
+    return { size, onHand: h, reserved: r, available: h - r };
+  });
+  const onHandTotal = bySize.reduce((s, x) => s + x.onHand, 0);
+  const reservedTotal = bySize.reduce((s, x) => s + x.reserved, 0);
+  const available = onHandTotal - reservedTotal;
+  return {
+    bySize,
+    onHand: onHandTotal,
+    reserved: reservedTotal,
+    available,
+    low: available <= p.minStock,
+    outOfStock: bySize.every((x) => x.available <= 0),
+  };
+}
+
 adminProductsRoutes.get("/", async (c) => {
   const db = createDb(c.env.DB);
-  const rows = await db.select().from(products).orderBy(desc(products.createdAt));
-  const images = await db.select().from(productImages);
+  const [rows, images, hand, res] = await Promise.all([
+    db.select().from(products).orderBy(desc(products.createdAt)),
+    db.select().from(productImages),
+    onHand(db),
+    reserved(db),
+  ]);
   const imagesByProduct = new Map<string, typeof images>();
   for (const img of images) {
     const list = imagesByProduct.get(img.productId) ?? [];
     list.push(img);
     imagesByProduct.set(img.productId, list);
   }
-  const result = rows.map((p) => ({ ...p, images: imagesByProduct.get(p.id) ?? [] }));
+  const result = rows.map((p) => ({
+    ...p,
+    images: (imagesByProduct.get(p.id) ?? []).sort((a, b) => a.sortOrder - b.sortOrder),
+    stock: stockSummary(p, hand, res),
+  }));
   return c.json({ products: result });
+});
+
+adminProductsRoutes.get("/:id/stock", async (c) => {
+  const id = c.req.param("id");
+  const db = createDb(c.env.DB);
+  const [p] = await db.select().from(products).where(eq(products.id, id)).limit(1);
+  if (!p) return c.json({ error: "Producto no encontrado" }, 404);
+  const [hand, res, moves] = await Promise.all([
+    onHand(db, [id]),
+    reserved(db),
+    db
+      .select({
+        id: stockMoves.id,
+        size: stockMoves.size,
+        quantity: stockMoves.quantity,
+        kind: stockMoves.kind,
+        note: stockMoves.note,
+        createdAt: stockMoves.createdAt,
+        deliveryId: stockMoves.deliveryId,
+        orderId: deliveries.orderId,
+        orderReference: orders.reference,
+        by: adminUsers.name,
+      })
+      .from(stockMoves)
+      .leftJoin(adminUsers, eq(adminUsers.id, stockMoves.createdBy))
+      .leftJoin(deliveries, eq(deliveries.id, stockMoves.deliveryId))
+      .leftJoin(orders, eq(orders.id, deliveries.orderId))
+      .where(eq(stockMoves.productId, id))
+      .orderBy(desc(stockMoves.createdAt))
+      .limit(200),
+  ]);
+  return c.json({ stock: stockSummary({ ...p, trackStock: true }, hand, res), moves });
+});
+
+adminProductsRoutes.post("/:id/stock", async (c) => {
+  const id = c.req.param("id");
+  const admin = c.get("admin");
+  const parsed = stockOperationSchema.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: parsed.error.issues[0]?.message ?? "Datos inválidos" }, 400);
+  const db = createDb(c.env.DB);
+  const [p] = await db.select().from(products).where(eq(products.id, id)).limit(1);
+  if (!p) return c.json({ error: "Producto no encontrado" }, 404);
+  if (!p.trackStock) return c.json({ error: "Este producto no controla stock. Activalo primero." }, 400);
+
+  const { kind, lines, note } = parsed.data;
+  const hand = await onHand(db, [id]);
+  const stmts: Stmt[] = [];
+  for (const l of lines) {
+    // Ajuste: lo que se contó reemplaza lo que había, vía la diferencia.
+    const delta = kind === "ajuste" ? l.quantity - (hand.get(stockKey(id, l.size)) ?? 0) : l.quantity;
+    if (delta === 0) continue;
+    stmts.push(...stockMoveStmts(db, { productId: id, size: l.size, delta, kind, note: note || null, by: admin.adminUserId }));
+  }
+  if (stmts.length === 0) return c.json({ ok: true, changed: 0 });
+  const [first, ...rest] = stmts;
+  await db.batch([first!, ...rest]);
+  return c.json({ ok: true, changed: stmts.length / 2 });
 });
 
 adminProductsRoutes.post("/", async (c) => {
@@ -61,6 +155,9 @@ adminProductsRoutes.post("/", async (c) => {
     priceCents: parsed.data.priceCents,
     sizes: parsed.data.sizes,
     active: parsed.data.active ?? true,
+    trackStock: parsed.data.trackStock ?? false,
+    costCents: parsed.data.costCents ?? null,
+    minStock: parsed.data.minStock ?? 0,
   });
 
   return c.json({ id }, 201);
@@ -77,16 +174,18 @@ adminProductsRoutes.patch("/:id", async (c) => {
   if (!existing) return c.json({ error: "Producto no encontrado" }, 404);
 
   const updates: Record<string, unknown> = { updatedAt: new Date().toISOString() };
-  if (parsed.data.name !== undefined) {
-    updates.name = parsed.data.name;
-    updates.slug = await uniqueSlug(db, slugify(parsed.data.name), id);
-  }
+  // El código (slug) no cambia al renombrar: rompería links compartidos
+  // y las planillas que lo usan para actualizar.
+  if (parsed.data.name !== undefined) updates.name = parsed.data.name;
   if (parsed.data.category !== undefined) updates.category = parsed.data.category;
   if (parsed.data.collection !== undefined) updates.collection = parsed.data.collection;
   if (parsed.data.description !== undefined) updates.description = parsed.data.description || null;
   if (parsed.data.priceCents !== undefined) updates.priceCents = parsed.data.priceCents;
   if (parsed.data.sizes !== undefined) updates.sizes = parsed.data.sizes;
   if (parsed.data.active !== undefined) updates.active = parsed.data.active;
+  if (parsed.data.trackStock !== undefined) updates.trackStock = parsed.data.trackStock;
+  if (parsed.data.costCents !== undefined) updates.costCents = parsed.data.costCents;
+  if (parsed.data.minStock !== undefined) updates.minStock = parsed.data.minStock;
 
   await db.update(products).set(updates).where(eq(products.id, id));
   return c.json({ ok: true });

@@ -1,12 +1,14 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { AdminLayout } from "../components/AdminLayout";
-import { DeliveryForm } from "../components/DeliveryForm";
+import { DeliveryForm, LinePicker } from "../components/DeliveryForm";
 import {
+  Badge,
   Button,
   Card,
   DeliveryBadge,
   ErrorText,
+  InvoiceStatusBadge,
   Field,
   Loading,
   OrderBadge,
@@ -22,17 +24,24 @@ import {
   waLink,
 } from "../components/ui";
 import {
+  withStockCheck,
   addDelivery,
   addOrderNote,
   addPayment,
+  cancelInvoice,
+  createInvoice,
   fetchOrder,
+  invoiceAndDeliver,
   setDeliveryStatus,
+  setInvoiceExternalNumber,
   updateOrderStatus,
   voidPayment,
   type Delivery,
+  type Invoice,
   type OrderDetail as Detail,
   type OrderEvent,
 } from "../lib/admin-api";
+import { toDeliver, toInvoice, type LineProgress } from "../../../shared/inventory";
 import { formatPrice } from "../../lib/format";
 import {
   ORDER_SOURCE_LABELS,
@@ -137,6 +146,9 @@ function DeliveryItem({ d, onStatus }: { d: Delivery; onStatus: (id: string, s: 
         </p>
         <DeliveryBadge status={d.status} />
       </div>
+      {d.lines.length > 0 && (
+        <p className="mt-1 text-xs text-slate-500">{d.lines.map((l) => `${l.quantity}× ${l.name} (${l.size})`).join(" · ")}</p>
+      )}
       <p className="mt-1 text-sm text-slate-600">
         {d.recipientName} · {d.recipientPhone}
       </p>
@@ -162,6 +174,108 @@ function DeliveryItem({ d, onStatus }: { d: Delivery; onStatus: (id: string, s: 
               {DELIVERY_STATUS_LABELS[s]}
             </Button>
           ))}
+        </div>
+      )}
+    </li>
+  );
+}
+
+
+
+function InvoiceForm({ lines, onSubmit, onCancel }: { lines: LineProgress[]; onSubmit: (b: Parameters<typeof createInvoice>[1]) => Promise<void>; onCancel: () => void }) {
+  const [qty, setQty] = useState<Record<string, number>>({});
+  const [ext, setExt] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const picked = lines.filter((l) => toInvoice(l) > 0).map((l) => ({ orderItemId: l.orderItemId, quantity: qty[l.orderItemId] ?? toInvoice(l) }));
+  const total = picked.reduce((s, p) => s + p.quantity * (lines.find((l) => l.orderItemId === p.orderItemId)?.unitPriceCents ?? 0), 0);
+  const partial = picked.some((p) => p.quantity !== toInvoice(lines.find((l) => l.orderItemId === p.orderItemId)!));
+  return (
+    <form
+      className="grid gap-3 rounded-lg bg-slate-50 p-4 ring-1 ring-slate-200"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (picked.every((p) => p.quantity === 0)) return setError("Elegí al menos una prenda");
+        setBusy(true);
+        setError(null);
+        try {
+          await onSubmit({ ...(partial ? { lines: picked } : {}), externalNumber: ext || undefined });
+        } catch (err) {
+          setError(err instanceof Error ? err.message : "No se pudo facturar");
+          setBusy(false);
+        }
+      }}
+    >
+      <LinePicker lines={lines} remaining={toInvoice} qty={qty} setQty={setQty} />
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <Field label="N.º de CFE (opcional)" hint="Si la emitiste con tu proveedor de facturación electrónica" className="max-w-xs flex-1">
+          <input className={inputClass} value={ext} onChange={(e) => setExt(e.target.value)} placeholder="A-123456" />
+        </Field>
+        <p className="text-sm text-slate-600">
+          Total a facturar <b className="text-base text-slate-900 tabular-nums">{formatPrice(total)}</b>
+        </p>
+      </div>
+      <ErrorText>{error}</ErrorText>
+      <div className="flex gap-2">
+        <Button type="submit" variant="primary" disabled={busy}>
+          {busy ? "Facturando…" : "Emitir factura"}
+        </Button>
+        <Button variant="ghost" onClick={onCancel}>
+          Cancelar
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+function InvoiceItem({ inv, onExternal, onCancel, busy }: { inv: Invoice; onExternal: (v: string) => Promise<void>; onCancel: (reason: string) => Promise<void>; busy: boolean }) {
+  const [editing, setEditing] = useState(false);
+  const [ext, setExt] = useState(inv.externalNumber ?? "");
+  const off = inv.status === "anulada";
+  return (
+    <li className="py-3 first:pt-0 last:pb-0">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className={cx("font-medium tabular-nums", off ? "text-slate-400 line-through" : "text-slate-800")}>
+          Factura {inv.number} · {formatPrice(inv.totalCents)}
+        </p>
+        <Badge tone={off ? "gray" : "green"}>{off ? "Anulada" : "Emitida"}</Badge>
+      </div>
+      <p className="mt-0.5 text-xs text-slate-500">
+        {inv.lines.map((l) => `${l.quantity}× ${l.name} (${l.size})`).join(" · ")}
+      </p>
+      <p className="mt-0.5 text-xs text-slate-400">
+        {fmtDateTime(inv.createdAt)}
+        {inv.externalNumber && !editing && ` · CFE ${inv.externalNumber}`}
+        {off && inv.cancelReason && ` · Anulada: ${inv.cancelReason}`}
+      </p>
+      {editing && (
+        <div className="mt-2 flex gap-2">
+          <input className={cx(inputClass, "max-w-[200px] py-1")} value={ext} onChange={(e) => setExt(e.target.value)} placeholder="N.º de CFE" autoFocus />
+          <Button size="sm" variant="primary" disabled={busy} onClick={() => onExternal(ext).then(() => setEditing(false))}>
+            Guardar
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>
+            Cancelar
+          </Button>
+        </div>
+      )}
+      {!off && !editing && (
+        <div className="mt-2 flex gap-2">
+          <Button size="sm" variant="ghost" onClick={() => setEditing(true)}>
+            {inv.externalNumber ? "Cambiar N.º de CFE" : "Agregar N.º de CFE"}
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="text-rose-700"
+            disabled={busy}
+            onClick={() => {
+              const reason = window.prompt(`¿Por qué se anula la factura ${inv.number}?`);
+              if (reason && reason.trim().length >= 3) void onCancel(reason.trim());
+            }}
+          >
+            Anular
+          </Button>
         </div>
       )}
     </li>
@@ -226,11 +340,13 @@ export default function OrderDetail() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [paying, setPaying] = useState(false);
-  const [shipping, setShipping] = useState(false);
+  const [panel, setPanel] = useState<null | "entregar" | "facturar" | "ambos">(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const run = async (fn: () => Promise<unknown>) => {
     setBusy(true);
     setActionError(null);
+    setNotice(null);
     try {
       await fn();
       await reload();
@@ -244,10 +360,28 @@ export default function OrderDetail() {
   if (loading && !data) return <AdminLayout><Loading /></AdminLayout>;
   if (!data) return <AdminLayout><ErrorText>{error ?? "No se encontró la venta"}</ErrorText></AdminLayout>;
 
-  const { order, items, customer, payments, deliveries, paidCents, balanceCents, events } = data;
-  const actions = nextStatuses(order.status);
+  const { order, customer, payments, deliveries, invoices, lines, stock, paidCents, balanceCents, events } = data;
+  // Entregar lo cierran las entregas, no un botón: así el stock siempre baja.
+  const actions = nextStatuses(order.status).filter((s) => s !== "entregada");
   const live = order.status !== "cancelada";
-  const openDelivery = deliveries.some((d) => d.status !== "cancelada" && d.status !== "fallida");
+  const canInvoice = live && lines.some((l) => toInvoice(l) > 0);
+  const canDeliver = live && lines.some((l) => toDeliver(l) > 0);
+  const delivered = lines.reduce((s, l) => s + l.delivered, 0);
+  const ordered = lines.reduce((s, l) => s + l.ordered, 0);
+  const lowStock = lines.filter((l) => stock[l.orderItemId] && toDeliver(l) > stock[l.orderItemId]!.onHand);
+
+  const deliverySubmit = (mode: "entregar" | "ambos") => async (d: Parameters<typeof addDelivery>[1]) => {
+    const r = await withStockCheck<unknown>((allowNegative) =>
+      mode === "ambos" ? invoiceAndDeliver(order.id, { ...d, allowNegative }) : addDelivery(order.id, { ...d, allowNegative }),
+    );
+    if (r === null) return;
+    setPanel(null);
+    if (mode === "ambos") {
+      const inv = (r as Awaited<ReturnType<typeof invoiceAndDeliver>>).invoice;
+      setNotice(`Listo: entregada${inv ? ` y facturada (${inv.number})` : ""}.`);
+    }
+    await reload();
+  };
 
   return (
     <AdminLayout>
@@ -263,15 +397,36 @@ export default function OrderDetail() {
           <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-slate-500">
             {fmtDateTime(order.createdAt)} · {ORDER_SOURCE_LABELS[order.source] ?? order.source}
             {live && <PaymentBadge status={order.paymentStatus} />}
+            {live && <InvoiceStatusBadge status={order.invoiceStatus} />}
+            {live && ordered > 0 && (
+              <Badge tone={delivered >= ordered ? "green" : delivered > 0 ? "amber" : "gray"}>
+                Entregado {delivered}/{ordered}
+              </Badge>
+            )}
           </p>
         </div>
         <div className="flex flex-col items-end gap-3">
           <StatusBar status={order.status} />
           <div className="flex flex-wrap justify-end gap-2">
+            {canInvoice && canDeliver && (
+              <Button variant="primary" disabled={busy} onClick={() => setPanel("ambos")}>
+                Facturar y entregar
+              </Button>
+            )}
+            {canInvoice && (
+              <Button variant={canDeliver ? "secondary" : "primary"} disabled={busy} onClick={() => setPanel("facturar")}>
+                Facturar
+              </Button>
+            )}
+            {canDeliver && (
+              <Button variant={canInvoice ? "secondary" : "primary"} disabled={busy} onClick={() => setPanel("entregar")}>
+                Entregar
+              </Button>
+            )}
             {actions.map((s) => (
               <Button
                 key={s}
-                variant={s === "cancelada" ? "danger" : "primary"}
+                variant={s === "cancelada" ? "danger" : "secondary"}
                 disabled={busy}
                 onClick={() => {
                   if (s === "cancelada" && !window.confirm("¿Cancelar esta venta?")) return;
@@ -286,26 +441,106 @@ export default function OrderDetail() {
       </div>
 
       <ErrorText>{actionError}</ErrorText>
+      {notice && <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{notice}</p>}
+
+      {panel && (
+        <Card
+          className="mt-2 mb-4 ring-2 ring-ink/15"
+          title={panel === "ambos" ? "Facturar y entregar en el momento" : panel === "facturar" ? "Nueva factura" : "Nueva entrega"}
+        >
+          {panel === "facturar" && (
+            <InvoiceForm
+              lines={lines}
+              onCancel={() => setPanel(null)}
+              onSubmit={async (b) => {
+                const r = await createInvoice(order.id, b);
+                setPanel(null);
+                setNotice(`Factura ${r.number} emitida.`);
+                await reload();
+              }}
+            />
+          )}
+          {panel !== "facturar" && (
+            <>
+              {panel === "ambos" && (
+                <p className="mb-3 text-sm text-slate-600">
+                  Para la venta en el local o el retiro en mano: se factura todo lo pendiente y la entrega queda hecha, bajando el stock.
+                </p>
+              )}
+              <DeliveryForm
+                customer={customer}
+                fallbackName={order.customerName}
+                fallbackPhone={order.customerPhone}
+                lines={lines}
+                stock={stock}
+                defaultMethod={panel === "ambos" ? "retiro" : "cadete"}
+                forceNow={panel === "ambos"}
+                submitLabel={panel === "ambos" ? "Facturar y entregar" : "Crear entrega"}
+                onCancel={() => setPanel(null)}
+                onSubmit={deliverySubmit(panel)}
+              />
+            </>
+          )}
+        </Card>
+      )}
 
       <div className="mt-2 grid gap-6 lg:grid-cols-3">
         <div className="grid content-start gap-6 lg:col-span-2">
           <Card title="Productos" padded={false}>
-            <table className="w-full text-sm">
-              <tbody>
-                {items.map((it) => (
-                  <tr key={it.id} className="border-b border-slate-100">
-                    <td className="px-5 py-3">
-                      <p className="font-medium text-slate-800">{it.productNameSnapshot}</p>
-                      <p className="text-xs text-slate-400">Talle {it.size}</p>
-                    </td>
-                    <td className="px-3 py-3 text-right text-slate-500 tabular-nums">
-                      {it.quantity} × {formatPrice(it.unitPriceCentsSnapshot)}
-                    </td>
-                    <td className="px-5 py-3 text-right font-medium text-slate-800 tabular-nums">{formatPrice(it.subtotalCents)}</td>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="bg-slate-50 text-left text-xs text-slate-500">
+                  <tr>
+                    <th className="px-5 py-2 font-medium">Producto</th>
+                    <th className="px-3 py-2 text-right font-medium">Pedido</th>
+                    <th className="px-3 py-2 text-right font-medium">Entregado</th>
+                    <th className="px-3 py-2 text-right font-medium">Facturado</th>
+                    <th className="px-3 py-2 text-right font-medium">Precio</th>
+                    <th className="px-5 py-2 text-right font-medium">Subtotal</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {lines.map((l) => {
+                    const st = stock[l.orderItemId];
+                    const short = live && st && toDeliver(l) > st.onHand;
+                    return (
+                      <tr key={l.orderItemId} className="border-b border-slate-100">
+                        <td className="px-5 py-3">
+                          <p className="font-medium text-slate-800">
+                            {l.productId ? (
+                              <Link to={`/admin/products/${l.productId}`} className="hover:underline">
+                                {l.name}
+                              </Link>
+                            ) : (
+                              l.name
+                            )}
+                          </p>
+                          <p className="text-xs text-slate-400">
+                            Talle {l.size}
+                            {st && live && toDeliver(l) > 0 && (
+                              <span className={short ? "font-medium text-rose-700" : undefined}> · {st.onHand} en stock</span>
+                            )}
+                          </p>
+                        </td>
+                        <td className="px-3 py-3 text-right tabular-nums">{l.ordered}</td>
+                        <td className={cx("px-3 py-3 text-right tabular-nums", l.delivered >= l.ordered ? "text-emerald-700" : "text-slate-500")}>
+                          {l.delivered}
+                          {l.inDelivery > 0 && <span className="block text-[11px] text-sky-700">+{l.inDelivery} en curso</span>}
+                        </td>
+                        <td className={cx("px-3 py-3 text-right tabular-nums", l.invoiced >= l.ordered ? "text-emerald-700" : "text-slate-500")}>{l.invoiced}</td>
+                        <td className="px-3 py-3 text-right text-slate-500 tabular-nums">{formatPrice(l.unitPriceCents)}</td>
+                        <td className="px-5 py-3 text-right font-medium text-slate-800 tabular-nums">{formatPrice(l.unitPriceCents * l.ordered)}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            {lowStock.length > 0 && (
+              <p className="mx-5 mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
+                No alcanza el stock para entregar {lowStock.map((l) => `${l.name} (${l.size})`).join(", ")}. Cargá el ingreso en el producto o entregá igual.
+              </p>
+            )}
             <dl className="grid gap-1 px-5 py-4 text-sm">
               <div className="flex justify-between text-base font-semibold text-slate-900">
                 <dt>Total</dt>
@@ -329,6 +564,38 @@ export default function OrderDetail() {
                 {order.customerNote}
               </p>
             )}
+          </Card>
+
+          <Card
+            title="Facturas"
+            actions={
+              canInvoice && panel !== "facturar" ? (
+                <Button size="sm" variant="secondary" onClick={() => setPanel("facturar")}>
+                  Facturar
+                </Button>
+              ) : null
+            }
+          >
+            {invoices.length === 0 ? (
+              <p className="text-sm text-slate-400">
+                {order.invoiceStatus === "facturada" ? "Facturada en otro sistema (venta importada)." : "Sin facturas todavía."}
+              </p>
+            ) : (
+              <ul className="divide-y divide-slate-100">
+                {invoices.map((inv) => (
+                  <InvoiceItem
+                    key={inv.id}
+                    inv={inv}
+                    busy={busy}
+                    onExternal={(v) => run(() => setInvoiceExternalNumber(order.id, inv.id, v))}
+                    onCancel={(reason) => run(() => cancelInvoice(order.id, inv.id, reason))}
+                  />
+                ))}
+              </ul>
+            )}
+            <p className="mt-3 text-xs text-slate-400">
+              La numeración es interna. Para el comprobante legal (CFE) se usa un proveedor habilitado por DGI; su número se anota en cada factura.
+            </p>
           </Card>
 
           <Card
@@ -389,28 +656,13 @@ export default function OrderDetail() {
           <Card
             title="Entregas"
             actions={
-              live && !shipping ? (
-                <Button size="sm" variant={openDelivery ? "secondary" : "primary"} onClick={() => setShipping(true)}>
+              canDeliver && panel !== "entregar" ? (
+                <Button size="sm" variant="secondary" onClick={() => setPanel("entregar")}>
                   Nueva entrega
                 </Button>
               ) : null
             }
           >
-            {shipping && (
-              <div className="mb-4">
-                <DeliveryForm
-                  customer={customer}
-                  fallbackName={order.customerName}
-                  fallbackPhone={order.customerPhone}
-                  onCancel={() => setShipping(false)}
-                  onSubmit={async (d) => {
-                    await addDelivery(order.id, d);
-                    setShipping(false);
-                    await reload();
-                  }}
-                />
-              </div>
-            )}
             {deliveries.length === 0 ? (
               <p className="text-sm text-slate-400">
                 {live ? "Sin entrega todavía. Creala cuando sepas cómo sale." : "Sin entregas."}
@@ -418,7 +670,11 @@ export default function OrderDetail() {
             ) : (
               <ul className="divide-y divide-slate-100">
                 {deliveries.map((d) => (
-                  <DeliveryItem key={d.id} d={d} onStatus={(did, s) => run(() => setDeliveryStatus(did, s))} />
+                  <DeliveryItem
+                    key={d.id}
+                    d={d}
+                    onStatus={(did, s) => run(() => withStockCheck((allow) => setDeliveryStatus(did, s, undefined, allow)))}
+                  />
                 ))}
               </ul>
             )}

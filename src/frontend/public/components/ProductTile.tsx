@@ -51,6 +51,7 @@ export function ProductTile({
 
   const images = product.images;
   const oneSize = product.sizes.length === 1;
+  const allOut = product.sizes.length > 0 && product.sizes.every((s) => product.soldOut?.includes(s));
 
   // El selector de talle se cierra al tocar fuera de la tarjeta.
   useEffect(() => {
@@ -144,7 +145,11 @@ export function ProductTile({
           )}
         </div>
 
-        {product.isNew && <span className="tile__flag">Nuevo</span>}
+        {allOut ? (
+          <span className="tile__flag tile__flag--out">Agotado</span>
+        ) : (
+          product.isNew && <span className="tile__flag">Nuevo</span>
+        )}
 
         {images.length > 1 && (
           <span className="tile__dots" aria-hidden="true">
@@ -169,7 +174,8 @@ export function ProductTile({
           type="button"
           className="tile__add"
           aria-expanded={oneSize ? undefined : picking}
-          aria-label={oneSize ? `Agregar ${product.name} al pedido` : `Elegir talle de ${product.name}`}
+          aria-label={allOut ? `${product.name} agotado` : oneSize ? `Agregar ${product.name} al pedido` : `Elegir talle de ${product.name}`}
+          disabled={allOut}
           onClick={onQuickAdd}
         >
           <span aria-hidden="true">+</span>
@@ -179,11 +185,14 @@ export function ProductTile({
           <div className="tile__pick" role="group" aria-label={`Talle de ${product.name}`} inert={!picking}>
             <p className="label">Elegí tu talle</p>
             <div className="tile__sizes">
-              {product.sizes.map((s) => (
-                <button key={s} type="button" onClick={() => add(s)}>
-                  {s}
-                </button>
-              ))}
+              {product.sizes.map((s) => {
+                const out = product.soldOut?.includes(s);
+                return (
+                  <button key={s} type="button" onClick={() => add(s)} disabled={out} className={out ? "is-out" : undefined} aria-label={out ? `${s}, agotado` : undefined}>
+                    {s}
+                  </button>
+                );
+              })}
             </div>
           </div>
         )}

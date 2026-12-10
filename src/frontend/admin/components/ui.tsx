@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type ButtonHTMLAttributes, type React
 import { ORDER_STATUS_LABELS, type OrderStatus } from "../../../shared/order-status";
 import { ORDER_PAYMENT_LABELS, type OrderPaymentStatus } from "../../../shared/payments";
 import { DELIVERY_STATUS_LABELS, type DeliveryStatus } from "../../../shared/deliveries";
+import { ORDER_INVOICE_LABELS, type OrderInvoiceStatus } from "../../../shared/inventory";
 
 /**
  * Piezas comunes del backoffice. El panel es una herramienta de trabajo:
@@ -85,6 +86,10 @@ const DEL_TONE: Record<DeliveryStatus, Tone> = {
   cancelada: "gray",
 };
 
+const INVOICE_TONE: Record<OrderInvoiceStatus, Tone> = { sin_facturar: "gray", parcial: "amber", facturada: "green" };
+export const InvoiceStatusBadge = ({ status }: { status: OrderInvoiceStatus }) => (
+  <Badge tone={INVOICE_TONE[status]}>{ORDER_INVOICE_LABELS[status]}</Badge>
+);
 export const OrderBadge = ({ status }: { status: OrderStatus }) => <Badge tone={ORDER_TONE[status]}>{ORDER_STATUS_LABELS[status]}</Badge>;
 export const PaymentBadge = ({ status }: { status: OrderPaymentStatus }) => (
   <Badge tone={PAY_TONE[status]}>{ORDER_PAYMENT_LABELS[status]}</Badge>

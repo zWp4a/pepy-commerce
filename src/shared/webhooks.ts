@@ -9,6 +9,8 @@ export const WEBHOOK_EVENTS = [
   "payment.voided",
   "delivery.created",
   "delivery.status_changed",
+  "invoice.created",
+  "invoice.cancelled",
 ] as const;
 
 export type WebhookEvent = (typeof WEBHOOK_EVENTS)[number];
@@ -20,4 +22,6 @@ export const WEBHOOK_EVENT_LABELS: Record<WebhookEvent, string> = {
   "payment.voided": "Cobro anulado",
   "delivery.created": "Entrega creada",
   "delivery.status_changed": "Cambio de estado de una entrega",
+  "invoice.created": "Factura emitida",
+  "invoice.cancelled": "Factura anulada",
 };

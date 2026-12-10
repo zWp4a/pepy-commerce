@@ -7,6 +7,8 @@ import { isWithinRateLimit, clientIp } from "../middleware/rate-limit";
 import { resolveImageUrl } from "../../shared/image";
 import { eventInsert, loadOrder, upsertCustomer } from "../services/backoffice/orders";
 import { emit } from "../integrations/webhooks";
+import { onHand, reserved, stockKey } from "../services/backoffice/fulfillment";
+import { LOW_STOCK_PUBLIC } from "../../shared/inventory";
 import { NotificationService } from "../services/notifications/notification-service";
 import { EmailNotificationChannel } from "../services/notifications/email-channel";
 
@@ -37,6 +39,7 @@ publicRoutes.get("/products", async (c) => {
       description: products.description,
       priceCents: products.priceCents,
       sizes: products.sizes,
+      trackStock: products.trackStock,
       createdAt: products.createdAt,
       imageR2Key: productImages.r2Key,
       imageAlt: productImages.alt,
@@ -60,11 +63,25 @@ publicRoutes.get("/products", async (c) => {
     }
   }
 
+  // Disponibilidad por talle, sin publicar cantidades: solo "agotado" y
+  // "últimas unidades". Las cantidades son información del negocio.
+  const tracked = [...byProduct.values()].some((p) => p.trackStock);
+  const [hand, res] = tracked ? await Promise.all([onHand(db), reserved(db)]) : [new Map(), new Map()];
+
   const now = Date.now();
-  const result = Array.from(byProduct.values()).map(({ imageR2Key, imageAlt, createdAt, ...rest }) => ({
-    ...rest,
-    isNew: isRecent(createdAt, now),
-  }));
+  const result = Array.from(byProduct.values()).map(({ imageR2Key, imageAlt, createdAt, trackStock, ...rest }) => {
+    const soldOut: string[] = [];
+    const lowSizes: string[] = [];
+    if (trackStock) {
+      for (const size of rest.sizes) {
+        const k = stockKey(rest.id, size);
+        const available = (hand.get(k) ?? 0) - (res.get(k) ?? 0);
+        if (available <= 0) soldOut.push(size);
+        else if (available <= LOW_STOCK_PUBLIC) lowSizes.push(size);
+      }
+    }
+    return { ...rest, soldOut, lowSizes, isNew: isRecent(createdAt, now) };
+  });
 
   return c.json({ products: result });
 });
@@ -119,6 +136,33 @@ publicRoutes.post("/orders", async (c) => {
       quantity: item.quantity,
       subtotalCents: product.priceCents * item.quantity,
     });
+  }
+
+  // Productos con stock: no se vende lo que no hay (descontando lo ya
+  // vendido que todavía no salió).
+  if (dbProducts.some((p) => p.trackStock)) {
+    const [hand, res] = await Promise.all([onHand(db, productIds), reserved(db)]);
+    const wanted = new Map<string, number>();
+    for (const i of resolvedItems) {
+      const k = stockKey(i.productId, i.size);
+      wanted.set(k, (wanted.get(k) ?? 0) + i.quantity);
+    }
+    for (const i of resolvedItems) {
+      if (!productById.get(i.productId)?.trackStock) continue;
+      const k = stockKey(i.productId, i.size);
+      const available = Math.max((hand.get(k) ?? 0) - (res.get(k) ?? 0), 0);
+      if ((wanted.get(k) ?? 0) > available) {
+        return c.json(
+          {
+            error:
+              available === 0
+                ? `${i.productNameSnapshot} talle ${i.size} se agotó.`
+                : `De ${i.productNameSnapshot} talle ${i.size} quedan ${available}.`,
+          },
+          409,
+        );
+      }
+    }
   }
 
   const totalCents = resolvedItems.reduce((sum, i) => sum + i.subtotalCents, 0);

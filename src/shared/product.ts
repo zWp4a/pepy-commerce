@@ -11,7 +11,22 @@ export const productInputSchema = z.object({
   priceCents: z.number().int().min(0).max(100_000_00),
   sizes: z.array(z.string().trim().min(1).max(20)).min(1).max(15),
   active: z.boolean().optional(),
+  /** Si lleva control de stock: las entregas lo descuentan. */
+  trackStock: z.boolean().optional(),
+  costCents: z.number().int().min(0).max(100_000_00).nullable().optional(),
+  minStock: z.number().int().min(0).max(100_000).optional(),
 });
+
+export const stockOperationSchema = z.object({
+  kind: z.enum(["ingreso", "ajuste", "devolucion"]),
+  /** ingreso/devolución: cantidad que entra. ajuste: cantidad contada. */
+  lines: z
+    .array(z.object({ size: z.string().trim().min(1).max(20), quantity: z.number().int().min(0).max(100_000) }))
+    .min(1)
+    .max(30),
+  note: z.string().trim().max(300).optional(),
+});
+export type StockOperation = z.infer<typeof stockOperationSchema>;
 
 export type ProductInput = z.infer<typeof productInputSchema>;
 

@@ -51,7 +51,8 @@ export function ProductSheet({
   // Al abrir otra pieza: primer talle, primera foto y arriba de todo. Si no,
   // queda elegido un talle que esa pieza no tiene.
   useEffect(() => {
-    setSize(product?.sizes.length === 1 ? (product.sizes[0] ?? "") : "");
+    const open = product?.sizes.filter((x) => !product.soldOut?.includes(x)) ?? [];
+    setSize(open.length === 1 && product?.sizes.length === 1 ? (open[0] ?? "") : "");
     setSlide(0);
     gallery.current?.scrollTo({ left: 0 });
     body.current?.closest(".sheet__box")?.scrollTo({ top: 0 });
@@ -184,22 +185,28 @@ export function ProductSheet({
                 </button>
               </div>
               <div className="sizes" role="group" aria-label="Elegir talle">
-                {p.sizes.map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    className={s === size ? "is-on" : undefined}
-                    aria-pressed={s === size}
-                    onClick={() => setSize(s)}
-                  >
-                    {s}
-                  </button>
-                ))}
+                {p.sizes.map((s) => {
+                  const out = p.soldOut?.includes(s);
+                  return (
+                    <button
+                      key={s}
+                      type="button"
+                      className={[s === size && "is-on", out && "is-out"].filter(Boolean).join(" ") || undefined}
+                      aria-pressed={s === size}
+                      disabled={out}
+                      aria-label={out ? `${s}, agotado` : undefined}
+                      onClick={() => setSize(s)}
+                    >
+                      {s}
+                    </button>
+                  );
+                })}
               </div>
+              {size && p.lowSizes?.includes(size) && <p className="sizes__low">Últimas unidades en {size}</p>}
             </div>
 
             <button type="button" className="btn btn--solid btn--block" onClick={handleAdd} disabled={!size}>
-              {size ? "Agregar al pedido" : "Elegí un talle"}
+              {size ? "Agregar al pedido" : p.soldOut && p.soldOut.length === p.sizes.length ? "Agotado" : "Elegí un talle"}
             </button>
 
             <a className="ulink" style={{ alignSelf: "center" }} href={productWhatsappLink(p.name)} target="_blank" rel="noreferrer">

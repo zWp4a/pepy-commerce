@@ -10,6 +10,7 @@ import {
   OrderBadge,
   PageHeader,
   PaymentBadge,
+  InvoiceStatusBadge,
   cx,
   fmtAgo,
   inputClass,
@@ -20,6 +21,7 @@ import { fetchOrders } from "../lib/admin-api";
 import { formatPrice } from "../../lib/format";
 import { ORDER_SOURCE_LABELS, ORDER_STATUSES, ORDER_STATUS_LABELS, type OrderStatus } from "../../../shared/order-status";
 import { ORDER_PAYMENT_LABELS, ORDER_PAYMENT_STATUSES, type OrderPaymentStatus } from "../../../shared/payments";
+import { INVOICE_STATUSES, ORDER_INVOICE_LABELS, type OrderInvoiceStatus } from "../../../shared/inventory";
 
 function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
@@ -41,6 +43,7 @@ export default function Orders() {
   const navigate = useNavigate();
   const status = (params.get("status") as OrderStatus | null) ?? undefined;
   const payment = (params.get("payment") as OrderPaymentStatus | null) ?? undefined;
+  const invoice = (params.get("invoice") as OrderInvoiceStatus | null) ?? undefined;
   const q = params.get("q") ?? "";
   const [text, setText] = useState(q);
 
@@ -60,7 +63,7 @@ export default function Orders() {
     setParams(next, { replace: true });
   };
 
-  const { data, error, loading } = useLoad(() => fetchOrders({ status, payment, q }), [status, payment, q]);
+  const { data, error, loading } = useLoad(() => fetchOrders({ status, payment, invoice, q }), [status, payment, invoice, q]);
 
   return (
     <AdminLayout>
@@ -79,7 +82,7 @@ export default function Orders() {
           type="search"
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder="Buscar por nombre, teléfono o número…"
+          placeholder="Buscar por nombre, teléfono, venta o factura…"
           className={cx(inputClass, "max-w-md")}
         />
         <div className="flex flex-wrap items-center gap-2">
@@ -96,6 +99,12 @@ export default function Orders() {
           {ORDER_PAYMENT_STATUSES.map((s) => (
             <Chip key={s} on={payment === s} onClick={() => set("payment", payment === s ? undefined : s)}>
               {ORDER_PAYMENT_LABELS[s]}
+            </Chip>
+          ))}
+          <span className="ml-2 text-xs text-slate-400">Factura</span>
+          {INVOICE_STATUSES.map((s) => (
+            <Chip key={s} on={invoice === s} onClick={() => set("invoice", invoice === s ? undefined : s)}>
+              {ORDER_INVOICE_LABELS[s]}
             </Chip>
           ))}
         </div>
@@ -144,6 +153,7 @@ export default function Orders() {
                       <div className="flex flex-wrap gap-1">
                         <OrderBadge status={o.status} />
                         {o.status !== "cancelada" && <PaymentBadge status={o.paymentStatus} />}
+                        {o.status !== "cancelada" && o.invoiceStatus !== "facturada" && <InvoiceStatusBadge status={o.invoiceStatus} />}
                         {o.deliveryStatus && o.status !== "entregada" && <DeliveryBadge status={o.deliveryStatus} />}
                       </div>
                     </td>

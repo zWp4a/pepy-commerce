@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { AdminLayout } from "../components/AdminLayout";
 import { Button, DeliveryBadge, ErrorText, Loading, PageHeader, PaymentBadge, cx, fmtAgo, shortId, useLoad, waLink } from "../components/ui";
-import { fetchDeliveries, setDeliveryStatus, type DeliveryCard } from "../lib/admin-api";
+import { fetchDeliveries, setDeliveryStatus, withStockCheck, type DeliveryCard } from "../lib/admin-api";
 import { formatPrice } from "../../lib/format";
 import {
   DELIVERY_STATUS_LABELS,
@@ -86,7 +86,7 @@ export default function Deliveries() {
     setBusyId(id);
     setMoveError(null);
     try {
-      await setDeliveryStatus(id, s);
+      await withStockCheck((allow) => setDeliveryStatus(id, s, undefined, allow));
       await reload();
     } catch (err) {
       setMoveError(err instanceof Error ? err.message : "No se pudo mover");

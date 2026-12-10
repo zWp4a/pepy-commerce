@@ -1,4 +1,4 @@
-import { sqliteTable, text, integer } from "drizzle-orm/sqlite-core";
+import { sqliteTable, text, integer, primaryKey } from "drizzle-orm/sqlite-core";
 import { relations, sql } from "drizzle-orm";
 
 export const products = sqliteTable("products", {
@@ -14,6 +14,11 @@ export const products = sqliteTable("products", {
   priceCents: integer("price_cents").notNull(),
   sizes: text("sizes", { mode: "json" }).$type<string[]>().notNull(),
   active: integer("active", { mode: "boolean" }).notNull().default(true),
+  /** Si se lleva stock: las entregas lo descuentan por talle. */
+  trackStock: integer("track_stock", { mode: "boolean" }).notNull().default(false),
+  costCents: integer("cost_cents"),
+  /** Por talle: con esto o menos, aparece como stock bajo. */
+  minStock: integer("min_stock").notNull().default(0),
   createdAt: text("created_at").notNull().default(sql`(current_timestamp)`),
   updatedAt: text("updated_at").notNull().default(sql`(current_timestamp)`),
 });
@@ -62,6 +67,9 @@ export const orders = sqliteTable("orders", {
   totalCents: integer("total_cents").notNull(),
   /** Número de comprobante (factura, ticket). Único cuando está. */
   reference: text("reference"),
+  invoiceStatus: text("invoice_status", { enum: ["sin_facturar", "parcial", "facturada"] })
+    .notNull()
+    .default("sin_facturar"),
   createdAt: text("created_at").notNull().default(sql`(current_timestamp)`),
   updatedAt: text("updated_at").notNull().default(sql`(current_timestamp)`),
 });
@@ -217,6 +225,78 @@ export const webhookLog = sqliteTable("webhook_log", {
   error: text("error"),
   durationMs: integer("duration_ms"),
   createdAt: text("created_at").notNull().default(sql`(current_timestamp)`),
+});
+
+export const stockLevels = sqliteTable(
+  "stock_levels",
+  {
+    productId: text("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+    size: text("size").notNull(),
+    quantity: integer("quantity").notNull().default(0),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.productId, t.size] })],
+);
+
+export const stockMoves = sqliteTable("stock_moves", {
+  id: text("id").primaryKey(),
+  productId: text("product_id")
+    .notNull()
+    .references(() => products.id, { onDelete: "cascade" }),
+  size: text("size").notNull(),
+  /** Positivo entra, negativo sale. */
+  quantity: integer("quantity").notNull(),
+  kind: text("kind", { enum: ["entrega", "ingreso", "ajuste", "devolucion"] }).notNull(),
+  deliveryId: text("delivery_id").references(() => deliveries.id, { onDelete: "set null" }),
+  note: text("note"),
+  createdBy: text("created_by").references(() => adminUsers.id, { onDelete: "set null" }),
+  createdAt: text("created_at").notNull(),
+});
+
+export const deliveryLines = sqliteTable("delivery_lines", {
+  id: text("id").primaryKey(),
+  deliveryId: text("delivery_id")
+    .notNull()
+    .references(() => deliveries.id, { onDelete: "cascade" }),
+  orderItemId: text("order_item_id")
+    .notNull()
+    .references(() => orderItems.id, { onDelete: "cascade" }),
+  quantity: integer("quantity").notNull(),
+});
+
+export const invoices = sqliteTable("invoices", {
+  id: text("id").primaryKey(),
+  number: text("number").notNull().unique(),
+  orderId: text("order_id")
+    .notNull()
+    .references(() => orders.id, { onDelete: "cascade" }),
+  status: text("status", { enum: ["emitida", "anulada"] }).notNull().default("emitida"),
+  totalCents: integer("total_cents").notNull(),
+  externalNumber: text("external_number"),
+  cancelReason: text("cancel_reason"),
+  cancelledAt: text("cancelled_at"),
+  createdBy: text("created_by").references(() => adminUsers.id, { onDelete: "set null" }),
+  createdAt: text("created_at").notNull(),
+});
+
+export const invoiceLines = sqliteTable("invoice_lines", {
+  id: text("id").primaryKey(),
+  invoiceId: text("invoice_id")
+    .notNull()
+    .references(() => invoices.id, { onDelete: "cascade" }),
+  orderItemId: text("order_item_id")
+    .notNull()
+    .references(() => orderItems.id, { onDelete: "cascade" }),
+  quantity: integer("quantity").notNull(),
+  unitPriceCents: integer("unit_price_cents").notNull(),
+  subtotalCents: integer("subtotal_cents").notNull(),
+});
+
+export const sequences = sqliteTable("sequences", {
+  name: text("name").primaryKey(),
+  next: integer("next").notNull(),
 });
 
 export const auditLog = sqliteTable("audit_log", {

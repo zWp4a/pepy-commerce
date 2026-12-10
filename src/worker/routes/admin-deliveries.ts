@@ -12,10 +12,10 @@ import {
   isValidDeliveryTransition,
   type DeliveryStatus,
 } from "../../shared/deliveries";
-import type { OrderStatus } from "../../shared/order-status";
 import { eventInsert, loadOrder, productNames } from "../services/backoffice/orders";
 import { emit } from "../integrations/webhooks";
-import { changeOrderStatus, deliveryFieldsSchema } from "./admin-orders";
+import { closeIfDelivered, deliveryFieldsSchema } from "./admin-orders";
+import { deliveryLinesFor, deliveryStockOut, type Stmt } from "../services/backoffice/fulfillment";
 
 type Ctx = { Bindings: Env; Variables: AdminVariables };
 export const adminDeliveriesRoutes = new Hono<Ctx>();
@@ -39,9 +39,11 @@ adminDeliveriesRoutes.get("/", async (c) => {
     db,
     rows.map((r) => r.delivery.orderId),
   );
+  const lines = await deliveryLinesFor(db, rows.map((r) => r.delivery.id).slice(0, 90));
   return c.json({
     deliveries: rows.map((r) => ({
       ...r.delivery,
+      lines: lines.get(r.delivery.id) ?? [],
       orderStatus: r.orderStatus,
       paymentStatus: r.paymentStatus,
       totalCents: r.totalCents,
@@ -89,7 +91,7 @@ adminDeliveriesRoutes.patch("/:id", async (c) => {
 
 adminDeliveriesRoutes.post("/:id/status", async (c) => {
   const parsed = z
-    .object({ status: z.enum(DELIVERY_STATUSES), note: z.string().trim().max(300).optional() })
+    .object({ status: z.enum(DELIVERY_STATUSES), note: z.string().trim().max(300).optional(), allowNegative: z.boolean().optional() })
     .safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ error: "Estado inválido" }, 400);
   const id = c.req.param("id");
@@ -102,6 +104,16 @@ adminDeliveriesRoutes.post("/:id/status", async (c) => {
   const to = parsed.data.status;
   if (!isValidDeliveryTransition(from, to)) {
     return c.json({ error: `No se puede pasar de ${DELIVERY_STATUS_LABELS[from]} a ${DELIVERY_STATUS_LABELS[to]}` }, 400);
+  }
+
+  // Al entregarse, sale del stock lo que lleva (solo productos con stock).
+  let stockStmts: Stmt[] = [];
+  if (to === "entregada") {
+    const out = await deliveryStockOut(db, id, admin.adminUserId);
+    if (out.shortages.length && !parsed.data.allowNegative) {
+      return c.json({ error: "No alcanza el stock", shortages: out.shortages }, 409);
+    }
+    stockStmts = out.stmts;
   }
 
   const now = new Date().toISOString();
@@ -119,16 +131,11 @@ adminDeliveriesRoutes.post("/:id/status", async (c) => {
       }`,
       admin.adminUserId,
     ),
+    ...stockStmts,
   ]);
 
-  // Entregada la entrega, la venta queda entregada.
-  if (to === "entregada") {
-    const [order] = await db.select({ status: orders.status }).from(orders).where(eq(orders.id, current.orderId)).limit(1);
-    const orderFrom = order?.status as OrderStatus | undefined;
-    if (orderFrom === "pendiente" || orderFrom === "confirmada") {
-      await changeOrderStatus(db, current.orderId, orderFrom, "entregada", admin, "se completó la entrega");
-    }
-  }
+  // Si con esta entrega salió todo lo vendido, la venta queda entregada.
+  if (to === "entregada") await closeIfDelivered(db, current.orderId, admin);
 
   const payload = await loadOrder(db, current.orderId);
   c.executionCtx.waitUntil(emit(db, "delivery.status_changed", { deliveryId: id, from, to, ...payload }));

@@ -36,7 +36,7 @@ const MAIN: NavItem[] = [
   { to: "/admin/orders", label: "Ventas", icon: "ventas" },
   { to: "/admin/deliveries", label: "Entregas", icon: "entregas" },
   { to: "/admin/customers", label: "Clientas", icon: "clientas" },
-  { to: "/admin/products", label: "Catálogo", icon: "catalogo" },
+  { to: "/admin/products", label: "Productos", icon: "catalogo" },
 ];
 
 const SETTINGS: NavItem[] = [

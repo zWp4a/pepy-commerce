@@ -15,8 +15,8 @@ export type IoField = {
   example?: string;
 };
 
-export type ImportEntity = "productos" | "clientas" | "ventas";
-export type ExportEntity = ImportEntity | "cobros" | "entregas";
+export type ImportEntity = "productos" | "clientas" | "ventas" | "inventario";
+export type ExportEntity = ImportEntity | "facturas" | "cobros" | "entregas";
 
 export const MAX_IMPORT_ROWS = 2000;
 export const MAX_IMPORT_FILE_BYTES = 10 * 1024 * 1024;
@@ -39,6 +39,20 @@ export const IMPORT_ENTITIES: Record<
       { key: "talles", label: "Talles", aliases: ["talles", "talle", "tallas", "sizes"], help: "Separados por coma", example: "S, M, L" },
       { key: "descripcion", label: "Descripción", aliases: ["descripcion", "detalle", "description"] },
       { key: "activo", label: "Activo", aliases: ["activo", "publicado", "visible", "active"], help: "Sí o No. Los nuevos quedan activos", example: "Sí" },
+      { key: "costo", label: "Costo", aliases: ["costo", "costo unitario", "cost", "precio de costo"], help: "En pesos. Solo lo ve el equipo", example: "620" },
+      { key: "controla_stock", label: "Controla stock", aliases: ["controla stock", "stock", "inventariable", "maneja stock"], help: "Sí o No. Si es Sí, las entregas descuentan unidades", example: "Sí" },
+      { key: "stock_minimo", label: "Stock mínimo", aliases: ["stock minimo", "minimo", "punto de pedido"], help: "Avisar cuando el disponible llegue a este número", example: "3" },
+    ],
+  },
+  inventario: {
+    label: "Inventario (conteo)",
+    singular: "talle",
+    intro:
+      "Una fila por producto y talle con lo que contaste. Se guarda como ajuste por conteo: lo que había se reemplaza por lo contado. Los productos que no controlaban stock pasan a controlarlo.",
+    fields: [
+      { key: "producto", label: "Producto", required: true, aliases: ["producto", "codigo", "articulo", "nombre", "sku"], help: "Código o nombre", example: "conjunto-azul-noche" },
+      { key: "talle", label: "Talle", required: true, aliases: ["talle", "talla", "size"], example: "M" },
+      { key: "cantidad", label: "Cantidad contada", required: true, aliases: ["cantidad contada", "cantidad", "contado", "stock", "en mano", "unidades", "existencia"], example: "4" },
     ],
   },
   clientas: {
@@ -84,6 +98,8 @@ export const EXPORT_ENTITIES: Record<ExportEntity, { label: string; byDate: bool
   productos: { label: "Productos", byDate: false, help: "Mismas columnas que la importación: se puede editar y volver a subir." },
   clientas: { label: "Clientas", byDate: false, help: "Con lo que compró cada una." },
   ventas: { label: "Ventas", byDate: true, help: "Una fila por producto vendido, con cobro y entrega." },
+  facturas: { label: "Facturas", byDate: true, help: "Una fila por línea facturada, con número interno y de CFE." },
+  inventario: { label: "Inventario", byDate: false, help: "Stock por producto y talle: en mano, reservado y disponible. Se puede editar la cantidad y volver a subir como conteo." },
   cobros: { label: "Cobros", byDate: true, help: "Cada pago registrado, con medio y referencia." },
   entregas: { label: "Entregas", byDate: true, help: "Cada envío, con destino y seguimiento." },
 };

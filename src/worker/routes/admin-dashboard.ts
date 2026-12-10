@@ -2,7 +2,8 @@ import { Hono } from "hono";
 import { and, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import type { AdminVariables } from "../middleware/require-admin";
 import { createDb } from "../db/client";
-import { deliveries, orderItems, orders } from "../db/schema";
+import { deliveries, orderItems, orders, products } from "../db/schema";
+import { onHand, reserved, stockKey } from "../services/backoffice/fulfillment";
 import { OPEN_DELIVERY_STATUSES } from "../../shared/deliveries";
 
 type Ctx = { Bindings: Env; Variables: AdminVariables };
@@ -67,7 +68,33 @@ adminDashboardRoutes.get("/", async (c) => {
       ),
     );
 
+  // Por facturar: confirmadas o entregadas con algo sin facturar.
+  const toInvoice = await db
+    .select({ count: sql<number>`count(*)` })
+    .from(orders)
+    .where(and(inArray(orders.status, ["confirmada", "entregada"]), ne(orders.invoiceStatus, "facturada")));
+
+  // Stock bajo: disponible (en mano − reservado) en o por debajo del mínimo.
+  const tracked = await db
+    .select({ id: products.id, name: products.name, sizes: products.sizes, minStock: products.minStock })
+    .from(products)
+    .where(and(eq(products.trackStock, true), eq(products.active, true)));
+  let lowStock: { id: string; name: string; available: number; minStock: number }[] = [];
+  if (tracked.length) {
+    const [hand, res] = await Promise.all([onHand(db), reserved(db)]);
+    lowStock = tracked
+      .map((p) => {
+        const available = p.sizes.reduce((s, size) => s + (hand.get(stockKey(p.id, size)) ?? 0) - (res.get(stockKey(p.id, size)) ?? 0), 0);
+        return { id: p.id, name: p.name, available, minStock: p.minStock };
+      })
+      .filter((p) => p.available <= p.minStock)
+      .sort((a, b) => a.available - b.available)
+      .slice(0, 8);
+  }
+
   return c.json({
+    toInvoice: toInvoice[0]?.count ?? 0,
+    lowStock,
     month: month[0],
     toConfirm: toConfirm[0]?.count ?? 0,
     toCollect: toCollect[0],

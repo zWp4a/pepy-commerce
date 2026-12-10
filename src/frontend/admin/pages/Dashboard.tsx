@@ -44,7 +44,7 @@ export default function Dashboard() {
       <ErrorText>{error}</ErrorText>
       {data && (
         <>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
             <Kpi
               label="Por confirmar"
               value={String(data.toConfirm)}
@@ -58,6 +58,13 @@ export default function Dashboard() {
               detail="Confirmadas sin entrega"
               to="/admin/orders?status=confirmada"
               tone={data.toShip > 0 ? "alert" : "default"}
+            />
+            <Kpi
+              label="Por facturar"
+              value={String(data.toInvoice)}
+              detail="Confirmadas o entregadas sin factura"
+              to="/admin/orders?invoice=sin_facturar"
+              tone={data.toInvoice > 0 ? "alert" : "default"}
             />
             <Kpi
               label="Por cobrar"
@@ -112,6 +119,33 @@ export default function Dashboard() {
               </ul>
             </Card>
           </div>
+
+          {data.lowStock.length > 0 && (
+            <Card
+              title="Stock bajo"
+              className="mt-6"
+              padded={false}
+              actions={
+                <Link to="/admin/products" className="text-xs text-ink hover:underline">
+                  Ver productos →
+                </Link>
+              }
+            >
+              <ul className="divide-y divide-slate-100">
+                {data.lowStock.map((p) => (
+                  <li key={p.id}>
+                    <Link to={`/admin/products/${p.id}`} className="flex items-center justify-between px-5 py-2.5 text-sm hover:bg-slate-50">
+                      <span className="font-medium text-slate-800">{p.name}</span>
+                      <span className={cx("tabular-nums", p.available <= 0 ? "font-semibold text-rose-700" : "text-amber-700")}>
+                        {p.available <= 0 ? "Agotado" : `Quedan ${p.available}`}
+                        <span className="ml-2 text-xs text-slate-400">mín. {p.minStock}</span>
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
 
           <Card title="Lo más vendido este mes" className="mt-6" padded={false}>
             {data.topProducts.length === 0 ? (

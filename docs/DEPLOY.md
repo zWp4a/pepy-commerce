@@ -56,6 +56,14 @@ Body Alma y a Gift Card su propia foto en vez del collage. No toca productos ni 
 subidas desde el panel. Si se publica el código antes de correrla, las fotos se siguen
 viendo igual (el código resuelve la clave vieja), salvo esos dos productos.
 
+La `0005_facturas_stock` agrega facturas (con numeración propia F-000001), el detalle de
+qué se entregó en cada entrega, y el stock por producto y talle con su historial de
+movimientos. Solo agrega columnas y tablas: las ventas que ya tenían número de factura quedan
+como facturadas y las entregas existentes, como si hubieran llevado todo. Ningún producto
+controla stock hasta que lo actives en su ficha, así que nada cambia en la tienda hasta
+entonces. **Hay que correrla antes de publicar**: el panel y la tienda leen las columnas
+nuevas.
+
 La `0004_seguridad_importacion` agrega el bloqueo por intentos fallidos, la verificación
 en 2 pasos, el vencimiento de sesiones por inactividad, el registro de actividad y el
 número de factura en las ventas. Solo agrega columnas y tablas. **Hay que correrla antes

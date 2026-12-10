@@ -4,7 +4,8 @@ import { and, asc, eq, gte, lt, sql, type SQL } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import type { AdminVariables } from "../middleware/require-admin";
 import { createDb, type Db } from "../db/client";
-import { customers, deliveries, orderEvents, orderItems, orders, payments, products } from "../db/schema";
+import { customers, deliveries, invoiceLines, invoices, orderEvents, orderItems, orders, payments, products } from "../db/schema";
+import { onHand, reserved, stockKey, stockMoveStmts } from "../services/backoffice/fulfillment";
 import { audit } from "../services/audit";
 import { clientIp } from "../middleware/rate-limit";
 import {
@@ -164,10 +165,29 @@ async function planProducts(db: Db, rows: Row[], dryRun: boolean): Promise<Plan>
       else active = b;
     }
 
+    let costCents = target?.costCents ?? null;
+    if (val(row, "costo")) {
+      const v = parseMoneyCents(val(row, "costo"));
+      if (v === null || v < 0) err(`Costo inválido: "${val(row, "costo")}"`, "costo");
+      else costCents = v;
+    }
+    let trackStock = target?.trackStock ?? false;
+    if (val(row, "controla_stock")) {
+      const b = parseBool(val(row, "controla_stock"));
+      if (b === null) err(`"${val(row, "controla_stock")}" no es Sí ni No`, "controla_stock");
+      else trackStock = b;
+    }
+    let minStock = target?.minStock ?? 0;
+    if (val(row, "stock_minimo")) {
+      const v = parseIntStrict(val(row, "stock_minimo"));
+      if (v === null || v < 0) err(`Stock mínimo inválido: "${val(row, "stock_minimo")}"`, "stock_minimo");
+      else minStock = v;
+    }
+
     const description = val(row, "descripcion") || target?.description || "";
     if (res.errors.length > errorsBefore) return;
 
-    const check = productInputSchema.safeParse({ name, category, collection, description, priceCents, sizes, active });
+    const check = productInputSchema.safeParse({ name, category, collection, description, priceCents, sizes, active, costCents, trackStock, minStock });
     if (!check.success) {
       const issue = check.error.issues[0]!;
       return err(`${String(issue.path[0] ?? "")}: ${issue.message}`.replace(/^: /, ""), String(issue.path[0] ?? ""));
@@ -199,9 +219,56 @@ async function planProducts(db: Db, rows: Row[], dryRun: boolean): Promise<Plan>
           priceCents: data.priceCents,
           sizes: data.sizes,
           active: data.active ?? true,
+          costCents: data.costCents ?? null,
+          trackStock: data.trackStock ?? false,
+          minStock: data.minStock ?? 0,
         }),
       ]);
     }
+  });
+  return { result: res, groups };
+}
+
+/* Inventario (conteo) ---------------------------------------------------- */
+
+async function planInventory(db: Db, rows: Row[], dryRun: boolean, by: string): Promise<Plan> {
+  const res = emptyResult(dryRun);
+  const groups: Stmt[][] = [];
+  const list = await db.select().from(products);
+  const bySlug = new Map(list.map((p) => [p.slug, p]));
+  const byName = new Map(list.map((p) => [norm(p.name), p]));
+  const hand = await onHand(db);
+  const seen = new Map<string, number>();
+  const turnOn = new Set<string>();
+
+  rows.forEach((row, i) => {
+    const n = rowNum(row, i);
+    const err = (message: string, field?: string) => res.errors.push({ row: n, field, message });
+    const ref = val(row, "producto");
+    const size = val(row, "talle");
+    const p = bySlug.get(slugify(ref)) ?? byName.get(norm(ref));
+    if (!p) return err(`No está en el catálogo: "${ref}"`, "producto");
+    if (!size) return err("Falta el talle", "talle");
+    const realSize = p.sizes.find((s) => norm(s) === norm(size));
+    if (!realSize) return err(`${p.name} no tiene talle "${size}". Tiene ${p.sizes.join(", ")}`, "talle");
+    const counted = parseIntStrict(val(row, "cantidad"));
+    if (counted === null || counted < 0) return err(`Cantidad inválida: "${val(row, "cantidad")}"`, "cantidad");
+    const k = stockKey(p.id, realSize);
+    if (seen.has(k)) return err(`Repetido: ${p.name} talle ${realSize} ya está en la fila ${seen.get(k)}`, "talle");
+    seen.set(k, n);
+
+    const delta = counted - (hand.get(k) ?? 0);
+    if (!p.trackStock && !turnOn.has(p.id)) {
+      turnOn.add(p.id);
+      res.warnings.push({ row: n, message: `${p.name} pasa a controlar stock` });
+      groups.push([db.update(products).set({ trackStock: true, updatedAt: nowSql() }).where(eq(products.id, p.id))]);
+    }
+    if (delta === 0) {
+      res.skipped++;
+      return;
+    }
+    res.updated++;
+    groups.push(stockMoveStmts(db, { productId: p.id, size: realSize, delta, kind: "ajuste", note: "Conteo importado", by }));
   });
   return { result: res, groups };
 }
@@ -422,6 +489,8 @@ async function planOrders(
         customerNote: note || null,
         totalCents: total,
         reference: number,
+        // Lo importado de otro sistema ya viene facturado allá.
+        invoiceStatus: number ? "facturada" : "sin_facturar",
         createdAt: at,
         updatedAt: at,
       }),
@@ -500,7 +569,9 @@ adminDataRoutes.post("/import/:entity", async (c) => {
       ? await planProducts(db, rows, dryRun)
       : entity === "clientas"
         ? await planCustomers(db, rows, dryRun)
-        : await planOrders(db, rows, dryRun, !!skipExisting, { id: admin.adminUserId, label: admin.adminName ?? admin.adminEmail });
+        : entity === "inventario"
+          ? await planInventory(db, rows, dryRun, admin.adminUserId)
+          : await planOrders(db, rows, dryRun, !!skipExisting, { id: admin.adminUserId, label: admin.adminName ?? admin.adminEmail });
 
   const r = plan.result;
   r.errors.sort((a, b) => a.row - b.row);
@@ -545,7 +616,11 @@ function dateRange(column: SQL | Parameters<typeof gte>[0], from?: string, to?: 
 }
 
 const productColumns: ExportColumn[] = IMPORT_ENTITIES.productos.fields.map((f) =>
-  f.key === "precio" ? { key: f.key, label: f.label, type: "money" } : { key: f.key, label: f.label },
+  f.key === "precio" || f.key === "costo"
+    ? { key: f.key, label: f.label, type: "money" }
+    : f.key === "stock_minimo"
+      ? { key: f.key, label: f.label, type: "number" }
+      : { key: f.key, label: f.label },
 );
 
 adminDataRoutes.get("/export/:entity", async (c) => {
@@ -569,6 +644,83 @@ adminDataRoutes.get("/export/:entity", async (c) => {
       talles: p.sizes.join(", "),
       descripcion: p.description ?? "",
       activo: p.active ? "Sí" : "No",
+      costo: cents(p.costCents),
+      controla_stock: p.trackStock ? "Sí" : "No",
+      stock_minimo: p.minStock,
+    }));
+  } else if (entity === "inventario") {
+    const [list, hand, res] = await Promise.all([
+      db.select().from(products).where(eq(products.trackStock, true)).orderBy(asc(products.name)),
+      onHand(db),
+      reserved(db),
+    ]);
+    columns = [
+      { key: "producto", label: "Producto" },
+      { key: "nombre", label: "Nombre" },
+      { key: "talle", label: "Talle" },
+      { key: "cantidad", label: "Cantidad contada", type: "number" },
+      { key: "reservado", label: "Reservado", type: "number" },
+      { key: "disponible", label: "Disponible", type: "number" },
+      { key: "costo", label: "Costo unitario", type: "money" },
+      { key: "valor", label: "Valor a costo", type: "money" },
+    ];
+    rows = list.flatMap((p) =>
+      p.sizes.map((size) => {
+        const k = stockKey(p.id, size);
+        const h = hand.get(k) ?? 0;
+        const r = res.get(k) ?? 0;
+        return {
+          producto: p.slug,
+          nombre: p.name,
+          talle: size,
+          cantidad: h,
+          reservado: r,
+          disponible: h - r,
+          costo: cents(p.costCents),
+          valor: p.costCents != null ? cents(Math.max(h, 0) * p.costCents) : null,
+        };
+      }),
+    );
+  } else if (entity === "facturas") {
+    const list = await db
+      .select({ i: invoices, l: invoiceLines, item: orderItems, o: orders })
+      .from(invoiceLines)
+      .innerJoin(invoices, eq(invoices.id, invoiceLines.invoiceId))
+      .innerJoin(orderItems, eq(orderItems.id, invoiceLines.orderItemId))
+      .innerJoin(orders, eq(orders.id, invoices.orderId))
+      .where(and(...dateRange(invoices.createdAt, from, to)))
+      .orderBy(asc(invoices.number));
+    columns = [
+      { key: "numero", label: "Factura" },
+      { key: "cfe", label: "N.º CFE" },
+      { key: "fecha", label: "Fecha", type: "date" },
+      { key: "estado", label: "Estado" },
+      { key: "venta", label: "Venta" },
+      { key: "clienta", label: "Clienta" },
+      { key: "telefono", label: "Teléfono" },
+      { key: "producto", label: "Producto" },
+      { key: "talle", label: "Talle" },
+      { key: "cantidad", label: "Cantidad", type: "number" },
+      { key: "precio", label: "Precio unitario", type: "money" },
+      { key: "subtotal", label: "Subtotal", type: "money" },
+      { key: "total", label: "Total factura", type: "money" },
+      { key: "motivo", label: "Motivo de anulación" },
+    ];
+    rows = list.map(({ i, l, item, o }) => ({
+      numero: i.number,
+      cfe: i.externalNumber ?? "",
+      fecha: day(i.createdAt),
+      estado: i.status === "anulada" ? "Anulada" : "Emitida",
+      venta: o.reference ?? o.id,
+      clienta: o.customerName,
+      telefono: o.customerPhone,
+      producto: item.productNameSnapshot,
+      talle: item.size,
+      cantidad: l.quantity,
+      precio: cents(l.unitPriceCents),
+      subtotal: cents(l.subtotalCents),
+      total: cents(i.totalCents),
+      motivo: i.cancelReason ?? "",
     }));
   } else if (entity === "clientas") {
     const list = await db

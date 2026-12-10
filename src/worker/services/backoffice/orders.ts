@@ -1,4 +1,5 @@
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { deliveryLinesFor, lineProgress, orderInvoices } from "./fulfillment";
 import type { Db } from "../../db/client";
 import { adminUsers, customers, deliveries, orderEvents, orderItems, orders, payments } from "../../db/schema";
 import { paymentStatusFor, type OrderPaymentStatus } from "../../../shared/payments";
@@ -65,13 +66,21 @@ export async function loadOrder(db: Db, id: string) {
   ]);
 
   const paidCents = orderPayments.filter((p) => p.status === "aprobado").reduce((sum, p) => sum + p.amountCents, 0);
+  const [lines, orderInvoiceList, dLines] = await Promise.all([
+    lineProgress(db, id),
+    orderInvoices(db, id),
+    deliveryLinesFor(db, orderDeliveries.map((d) => d.id)),
+  ]);
 
   return {
     order,
     items,
+    /** Cuánto de cada línea se entregó y se facturó. */
+    lines,
+    invoices: orderInvoiceList,
     customer: customerRows[0] ?? null,
     payments: orderPayments,
-    deliveries: orderDeliveries,
+    deliveries: orderDeliveries.map((d) => ({ ...d, lines: dLines.get(d.id) ?? [] })),
     paidCents,
     balanceCents: Math.max(order.totalCents - paidCents, 0),
   };

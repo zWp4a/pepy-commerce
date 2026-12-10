@@ -16,6 +16,33 @@ export type AdminProduct = {
   createdAt: string;
   updatedAt: string;
   images: AdminProductImage[];
+  trackStock: boolean;
+  costCents: number | null;
+  minStock: number;
+  stock: StockSummary | null;
+};
+
+export type SizeStock = { size: string; onHand: number; reserved: number; available: number };
+export type StockSummary = {
+  bySize: SizeStock[];
+  onHand: number;
+  reserved: number;
+  available: number;
+  low: boolean;
+  outOfStock: boolean;
+};
+
+export type StockMove = {
+  id: string;
+  size: string;
+  quantity: number;
+  kind: "entrega" | "ingreso" | "ajuste" | "devolucion";
+  note: string | null;
+  createdAt: string;
+  deliveryId: string | null;
+  orderId: string | null;
+  orderReference: string | null;
+  by: string | null;
 };
 
 export type ProductInput = {
@@ -26,6 +53,9 @@ export type ProductInput = {
   priceCents: number;
   sizes: string[];
   active?: boolean;
+  trackStock?: boolean;
+  costCents?: number | null;
+  minStock?: number;
 };
 
 async function adminFetch<T>(path: string, init?: RequestInit): Promise<T> {
@@ -69,4 +99,15 @@ export async function uploadProductImage(id: string, file: File): Promise<{ id: 
 
 export function deleteProductImage(productId: string, imageId: string): Promise<void> {
   return adminFetch(`/api/admin/products/${productId}/images/${imageId}`, { method: "DELETE" }).then(() => undefined);
+}
+
+export function fetchProductStock(id: string): Promise<{ stock: StockSummary; moves: StockMove[] }> {
+  return adminFetch(`/api/admin/products/${id}/stock`);
+}
+
+export function moveStock(
+  id: string,
+  op: { kind: "ingreso" | "ajuste" | "devolucion"; lines: { size: string; quantity: number }[]; note?: string },
+): Promise<{ ok: true; changed: number }> {
+  return adminFetch(`/api/admin/products/${id}/stock`, { method: "POST", body: JSON.stringify(op) });
 }
